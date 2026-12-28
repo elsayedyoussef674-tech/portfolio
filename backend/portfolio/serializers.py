@@ -8,6 +8,7 @@ from .models import (
     Certificate,
     Education,
     ContactMessage,
+    MediaAsset,
 )
 
 
@@ -60,6 +61,36 @@ class EducationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Education
         fields = "__all__"
+
+
+class MediaAssetSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+    file = serializers.ImageField(write_only=True, required=True)
+
+    class Meta:
+        model = MediaAsset
+        fields = ("id", "name", "file", "url", "content_type", "size_bytes", "folder", "uploaded_at")
+        read_only_fields = ("id", "url", "content_type", "size_bytes", "uploaded_at")
+
+    def get_url(self, obj):
+        request = self.context.get("request")
+        url = obj.file.url
+        return request.build_absolute_uri(url) if request else url
+
+    def validate_file(self, value):
+        allowed_types = {"image/jpeg", "image/png", "image/webp"}
+        if value.content_type not in allowed_types:
+            raise serializers.ValidationError("Only JPG, PNG, and WebP images are allowed.")
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Image size must not exceed 5 MB.")
+        return value
+
+    def create(self, validated_data):
+        uploaded = validated_data["file"]
+        validated_data["content_type"] = uploaded.content_type
+        validated_data["size_bytes"] = uploaded.size
+        validated_data.setdefault("name", uploaded.name)
+        return super().create(validated_data)
 
 
 class ContactMessageSerializer(serializers.ModelSerializer):

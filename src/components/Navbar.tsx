@@ -7,9 +7,18 @@ interface NavbarProps {
   lang: LangMode;
   onToggleTheme: () => void;
   onSelectLang: (lang: LangMode) => void;
+  activeView?: 'home' | 'projects' | 'project-details';
+  onNavigateHomeSection?: (sectionId: string) => void;
 }
 
-export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps) {
+export function Navbar({
+  theme,
+  lang,
+  onToggleTheme,
+  onSelectLang,
+  activeView = 'home',
+  onNavigateHomeSection,
+}: NavbarProps) {
   const copy = SITE_COPY[lang];
   const isDark = theme === 'dark';
   const [scrolled, setScrolled] = useState(false);
@@ -19,21 +28,37 @@ export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps
   const navLinks = [
     { id: 'home', label: copy.nav.home, href: '#home' },
     { id: 'about', label: copy.nav.about, href: '#about' },
-    { id: 'projects', label: copy.nav.projects, href: '#projects' },
     { id: 'skills', label: copy.nav.skills, href: '#skills' },
+    { id: 'projects', label: copy.nav.projects, href: '#projects' },
     { id: 'certificates', label: copy.nav.certificates, href: '#certificates' },
     { id: 'contact', label: copy.nav.contact, href: '#contact' },
   ];
 
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    setMenuOpen(false);
+    if (onNavigateHomeSection && (activeView !== 'home' || id === 'home')) {
+      e.preventDefault();
+      onNavigateHomeSection(id);
+    }
+  };
+
   useEffect(() => {
+    if (activeView !== 'home') {
+      setActiveId('projects');
+      setScrolled(window.scrollY > 24);
+      const onSubpageScroll = () => setScrolled(window.scrollY > 24);
+      window.addEventListener('scroll', onSubpageScroll, { passive: true });
+      return () => window.removeEventListener('scroll', onSubpageScroll);
+    }
+
     const onScroll = () => {
       setScrolled(window.scrollY > 24);
       const scrollMid = window.scrollY + window.innerHeight * 0.35;
-      const sections = ['contact', 'about', 'home'];
+      const sections = ['contact', 'certificates', 'education', 'projects', 'skills', 'about', 'home'];
       for (const id of sections) {
         const el = document.getElementById(id);
         if (el && el.offsetTop <= scrollMid) {
-          setActiveId(id);
+          setActiveId(id === 'education' ? 'projects' : id);
           break;
         }
       }
@@ -41,7 +66,7 @@ export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [activeView]);
 
   return (
     <header
@@ -59,7 +84,7 @@ export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps
         <a
           href="#home"
           className="inline-flex items-center gap-3 whitespace-nowrap shrink-0 group"
-          onClick={() => setMenuOpen(false)}
+          onClick={(e) => handleLinkClick(e, 'home')}
         >
           <span
             className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-extrabold tracking-tight transition-transform duration-300 group-hover:scale-105"
@@ -86,6 +111,7 @@ export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps
               <a
                 key={link.id}
                 href={link.href}
+                onClick={(e) => handleLinkClick(e, link.id)}
                 className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
                   isActive
                     ? 'text-[var(--ye-accent)]'
@@ -189,7 +215,7 @@ export function Navbar({ theme, lang, onToggleTheme, onSelectLang }: NavbarProps
             <a
               key={link.id}
               href={link.href}
-              onClick={() => setMenuOpen(false)}
+              onClick={(e) => handleLinkClick(e, link.id)}
               className={`text-[15px] font-medium transition-colors ${
                 activeId === link.id ? 'text-[var(--ye-accent)]' : 'text-[var(--ye-text)]'
               }`}

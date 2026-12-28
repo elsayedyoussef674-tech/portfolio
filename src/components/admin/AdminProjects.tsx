@@ -155,6 +155,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const [techInput, setTechInput] = useState('');
   const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ProjectItem | null>(null);
   const [toast, setToast] = useState('');
   const toastRef = useRef<number | null>(null);
@@ -236,7 +237,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
     setFormError('');
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
     if (!editing.title.en.trim()) {
@@ -268,7 +269,9 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       .map((s) => s.trim())
       .filter(Boolean);
     const cleanList = (items: string[]) => items.map((item) => item.trim()).filter(Boolean);
-    upsertProject({
+    setIsSaving(true);
+    try {
+      await upsertProject({
       ...editing,
       slug: editing.slug.trim() || slugify(editing.title.en) || editing.id,
       technologies: techs,
@@ -299,9 +302,14 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
         en: cleanList(editing.results.en),
         ar: cleanList(editing.results.ar),
       },
-    });
-    setEditing(null);
-    notify(lang === 'en' ? 'Project saved to preview store.' : 'تم حفظ المشروع بنجاح.');
+      });
+      setEditing(null);
+      notify(lang === 'en' ? 'Project saved to database.' : 'تم حفظ المشروع في قاعدة البيانات.');
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not save project.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -447,7 +455,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                   <td className="py-3.5 px-4 text-center">
                     <button
                       type="button"
-                      onClick={() => toggleProjectFeatured(project.id)}
+                      onClick={async () => { try { await toggleProjectFeatured(project.id); } catch (error) { notify(error instanceof Error ? error.message : 'Could not update project.'); } }}
                       aria-label="Toggle featured"
                       className="p-1.5 cursor-pointer"
                     >

@@ -26,8 +26,32 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('youssef_portfolio_cms_v1');
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          var settings = parsed && parsed.settings;
+          if (!settings || typeof settings !== 'object') return;
+          var root = document.documentElement;
+          if (settings.defaultTheme === 'light') {
+            root.classList.remove('dark');
+          } else if (settings.defaultTheme === 'dark') {
+            root.classList.add('dark');
+          }
+          if (settings.defaultLanguage === 'ar') {
+            root.lang = 'ar';
+            root.dir = 'rtl';
+          } else if (settings.defaultLanguage === 'en') {
+            root.lang = 'en';
+            root.dir = 'ltr';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#061014] text-white antialiased selection:bg-[#00D6C0]/25 selection:text-[#00D6C0]">
+  <body class="bg-[var(--ye-bg)] text-[var(--ye-text)] antialiased selection:bg-[#00D6C0]/25 selection:text-[#00D6C0]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

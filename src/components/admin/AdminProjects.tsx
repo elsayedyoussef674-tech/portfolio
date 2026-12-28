@@ -16,7 +16,7 @@ import {
 } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { isSafeHttpUrl, slugify, validateImageFile } from '../../utils/validation';
+import { isSafeHttpUrl, isSafeImageSrc, slugify, validateImageFile } from '../../utils/validation';
 
 interface AdminProjectsProps {
   lang: LangMode;
@@ -44,6 +44,107 @@ const EMPTY_PROJECT = (): ProjectItem => ({
   year: '2026',
   isSample: false,
 });
+
+interface BilingualListEditorProps {
+  labelEn: string;
+  labelAr: string;
+  addLabelEn: string;
+  addLabelAr: string;
+  placeholderEn: string;
+  placeholderAr: string;
+  value: { en: string[]; ar: string[] };
+  lang: LangMode;
+  onChange: (next: { en: string[]; ar: string[] }) => void;
+}
+
+function BilingualListEditor({
+  labelEn,
+  labelAr,
+  addLabelEn,
+  addLabelAr,
+  placeholderEn,
+  placeholderAr,
+  value,
+  lang,
+  onChange,
+}: BilingualListEditorProps) {
+  const updateItem = (locale: 'en' | 'ar', index: number, text: string) => {
+    const nextList = [...value[locale]];
+    nextList[index] = text;
+    onChange({ ...value, [locale]: nextList });
+  };
+
+  const addItem = (locale: 'en' | 'ar') => {
+    onChange({ ...value, [locale]: [...value[locale], ''] });
+  };
+
+  const removeItem = (locale: 'en' | 'ar', index: number) => {
+    const nextList = value[locale].filter((_, i) => i !== index);
+    onChange({ ...value, [locale]: nextList });
+  };
+
+  const renderColumn = (locale: 'en' | 'ar') => {
+    const isAr = locale === 'ar';
+    const items = value[locale];
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] text-[var(--ye-muted)]">
+            {isAr ? labelAr : labelEn}
+          </span>
+          <button
+            type="button"
+            onClick={() => addItem(locale)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{isAr ? addLabelAr : addLabelEn}</span>
+          </button>
+        </div>
+
+        {items.length === 0 ? (
+          <p className="text-[12px] text-[var(--ye-muted)]/80 py-2 border border-dashed border-[var(--ye-border)] px-3">
+            {lang === 'en' ? 'No items yet.' : 'لا توجد عناصر بعد.'}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {items.map((item, idx) => (
+              <div key={`${locale}-${idx}`} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  value={item}
+                  onChange={(e) => updateItem(locale, idx, e.target.value)}
+                  placeholder={isAr ? placeholderAr : placeholderEn}
+                  className="flex-1 min-w-0 px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeItem(locale, idx)}
+                  aria-label={
+                    lang === 'en'
+                      ? `Remove ${isAr ? 'Arabic' : 'English'} item ${idx + 1}`
+                      : `حذف العنصر ${idx + 1}`
+                  }
+                  className="p-2 border border-[var(--ye-border)] text-[var(--ye-muted)] hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {renderColumn('en')}
+      {renderColumn('ar')}
+    </div>
+  );
+}
 
 export function AdminProjects({ lang }: AdminProjectsProps) {
   const { projects, upsertProject, deleteProject, toggleProjectFeatured } = usePortfolio();
@@ -97,7 +198,21 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   }, [projects, query, catFilter, statusFilter]);
 
   const openEditor = (proj?: ProjectItem) => {
-    const next = proj ? { ...proj, gallery: [...proj.gallery] } : EMPTY_PROJECT();
+    const next: ProjectItem = proj
+      ? {
+          ...proj,
+          title: { ...proj.title },
+          shortDescription: { ...proj.shortDescription },
+          fullDescription: { ...proj.fullDescription },
+          problemStatement: { ...proj.problemStatement },
+          implementationDetails: { ...proj.implementationDetails },
+          goals: { en: [...proj.goals.en], ar: [...proj.goals.ar] },
+          features: { en: [...proj.features.en], ar: [...proj.features.ar] },
+          results: { en: [...proj.results.en], ar: [...proj.results.ar] },
+          technologies: [...proj.technologies],
+          gallery: [...proj.gallery],
+        }
+      : EMPTY_PROJECT();
     setEditing(next);
     setTechInput(next.technologies.join(', '));
     setFormError('');
@@ -152,6 +267,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const cleanList = (items: string[]) => items.map((item) => item.trim()).filter(Boolean);
     upsertProject({
       ...editing,
       slug: editing.slug.trim() || slugify(editing.title.en) || editing.id,
@@ -162,6 +278,26 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       title: {
         en: editing.title.en.trim(),
         ar: editing.title.ar.trim() || editing.title.en.trim(),
+      },
+      problemStatement: {
+        en: editing.problemStatement.en.trim(),
+        ar: editing.problemStatement.ar.trim(),
+      },
+      implementationDetails: {
+        en: editing.implementationDetails.en.trim(),
+        ar: editing.implementationDetails.ar.trim(),
+      },
+      goals: {
+        en: cleanList(editing.goals.en),
+        ar: cleanList(editing.goals.ar),
+      },
+      features: {
+        en: cleanList(editing.features.en),
+        ar: cleanList(editing.features.ar),
+      },
+      results: {
+        en: cleanList(editing.results.en),
+        ar: cleanList(editing.results.ar),
       },
     });
     setEditing(null);
@@ -532,17 +668,148 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                 </div>
               </section>
 
+              {/* Case Study Details */}
+              <section className="space-y-5 pt-4 border-t border-[var(--ye-border)]">
+                <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ye-accent)]">
+                  {lang === 'en'
+                    ? '3. Case Study Details (EN / AR)'
+                    : '3. تفاصيل دراسة الحالة (إنجليزي / عربي)'}
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[12px] text-[var(--ye-muted)]">
+                      Problem Statement (EN)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editing.problemStatement.en}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          problemStatement: { ...editing.problemStatement, en: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[12px] text-[var(--ye-muted)]">
+                      المشكلة المستهدفة (عربي)
+                    </label>
+                    <textarea
+                      dir="rtl"
+                      rows={3}
+                      value={editing.problemStatement.ar}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          problemStatement: { ...editing.problemStatement, ar: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--ye-border)]/60">
+                  <BilingualListEditor
+                    labelEn="Goals (EN)"
+                    labelAr="الأهداف (عربي)"
+                    addLabelEn="Add Goal"
+                    addLabelAr="إضافة هدف"
+                    placeholderEn="Describe a project goal..."
+                    placeholderAr="اكتب هدفاً للمشروع..."
+                    value={editing.goals}
+                    lang={lang}
+                    onChange={(goals) => setEditing({ ...editing, goals })}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--ye-border)]/60">
+                  <div className="space-y-1">
+                    <label className="text-[12px] text-[var(--ye-muted)]">
+                      Implementation Details (EN)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editing.implementationDetails.en}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          implementationDetails: {
+                            ...editing.implementationDetails,
+                            en: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[12px] text-[var(--ye-muted)]">
+                      تفاصيل التنفيذ (عربي)
+                    </label>
+                    <textarea
+                      dir="rtl"
+                      rows={3}
+                      value={editing.implementationDetails.ar}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          implementationDetails: {
+                            ...editing.implementationDetails,
+                            ar: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--ye-border)]/60">
+                  <BilingualListEditor
+                    labelEn="Key Features (EN)"
+                    labelAr="المميزات (عربي)"
+                    addLabelEn="Add Feature"
+                    addLabelAr="إضافة ميزة"
+                    placeholderEn="Add a key feature..."
+                    placeholderAr="أضف ميزة رئيسية..."
+                    value={editing.features}
+                    lang={lang}
+                    onChange={(features) => setEditing({ ...editing, features })}
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-[var(--ye-border)]/60">
+                  <BilingualListEditor
+                    labelEn="Results & Outcomes (EN)"
+                    labelAr="النتائج والمخرجات (عربي)"
+                    addLabelEn="Add Result"
+                    addLabelAr="إضافة نتيجة"
+                    placeholderEn="Add an outcome or result..."
+                    placeholderAr="أضف نتيجة أو مخرجاً..."
+                    value={editing.results}
+                    lang={lang}
+                    onChange={(results) => setEditing({ ...editing, results })}
+                  />
+                </div>
+              </section>
+
               {/* Media & Links */}
               <section className="space-y-4 pt-4 border-t border-[var(--ye-border)]">
                 <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ye-accent)]">
-                  {lang === 'en' ? '3. Media & Links' : '3. الصور والروابط'}
+                  {lang === 'en' ? '4. Media & Links' : '4. الصور والروابط'}
                 </h3>
                 <div className="flex flex-col sm:flex-row gap-4 items-start">
-                  <img
-                    src={editing.image}
-                    alt="Preview"
-                    className="w-40 aspect-[16/10] object-cover border border-[var(--ye-border)] bg-[#061014] shrink-0"
-                  />
+                  {isSafeImageSrc(editing.image, { allowBlob: true }) && (
+                    <img
+                      src={editing.image}
+                      alt="Preview"
+                      className="w-40 aspect-[16/10] object-cover border border-[var(--ye-border)] bg-[#061014] shrink-0"
+                    />
+                  )}
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap gap-2">
                       <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
@@ -626,7 +893,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
               {/* Publishing Controls */}
               <section className="space-y-4 pt-4 border-t border-[var(--ye-border)]">
                 <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ye-accent)]">
-                  {lang === 'en' ? '4. Visibility & Status' : '4. الظهور والحالة'}
+                  {lang === 'en' ? '5. Visibility & Status' : '5. الظهور والحالة'}
                 </h3>
                 <div className="flex flex-wrap items-center gap-6">
                   <label className="inline-flex items-center gap-2.5 text-[13.5px] cursor-pointer">

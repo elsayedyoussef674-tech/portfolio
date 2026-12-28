@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, X } from 'luc
 import { CATEGORY_LABELS } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { isSafeHttpUrl } from '../../utils/validation';
+import { isSafeHttpUrl, isSafeImageSrc } from '../../utils/validation';
 
 interface ProjectDetailsPageProps {
   projectId: string;
@@ -72,6 +72,10 @@ export function ProjectDetailsPage({
   const goals = project.goals[lang].filter(Boolean);
   const features = project.features[lang].filter(Boolean);
   const results = project.results[lang].filter(Boolean);
+  const safeGallery = project.gallery.filter((url) =>
+    isSafeImageSrc(url, { allowBlob: true })
+  );
+  const hasLeadImage = isSafeImageSrc(project.image, { allowBlob: true });
 
   return (
     <div className="min-h-screen pt-[108px] pb-28 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300">
@@ -151,18 +155,20 @@ export function ProjectDetailsPage({
         </header>
 
         {/* Lead Visual */}
-        <button
-          type="button"
-          onClick={() => setLightboxImg(project.image)}
-          className="relative aspect-[16/9] w-full overflow-hidden bg-[#061014] mb-16 cursor-zoom-in block"
-        >
-          <img
-            src={project.image}
-            alt={project.title[lang]}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-        </button>
+        {hasLeadImage && (
+          <button
+            type="button"
+            onClick={() => setLightboxImg(project.image)}
+            className="relative aspect-[16/9] w-full overflow-hidden bg-[#061014] mb-16 cursor-zoom-in block"
+          >
+            <img
+              src={project.image}
+              alt={project.title[lang]}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </button>
+        )}
 
         {/* Overview & Metadata Split */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-16 border-b border-[var(--ye-border)]">
@@ -290,13 +296,13 @@ export function ProjectDetailsPage({
         )}
 
         {/* Screenshots Gallery */}
-        {project.gallery.length > 0 && (
+        {safeGallery.length > 0 && (
           <section className="py-16 border-b border-[var(--ye-border)] space-y-6">
             <h2 className="text-[20px] font-bold">
               {lang === 'en' ? 'Visual Gallery' : 'معرض الصور'}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {project.gallery.map((imgUrl, idx) => (
+              {safeGallery.map((imgUrl, idx) => (
                 <button
                   key={`${imgUrl}-${idx}`}
                   type="button"

@@ -21,12 +21,56 @@ export function isValidEmail(raw: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim());
 }
 
-export function isSafeImageSrc(raw: string): boolean {
+export interface SafeImageSrcOptions {
+  allowBlob?: boolean;
+}
+
+const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
+
+export function isSafeImageSrc(
+  raw: string,
+  options: SafeImageSrcOptions = {}
+): boolean {
+  if (typeof raw !== 'string') return false;
+  if (CONTROL_CHAR_REGEX.test(raw)) return false;
+
   const value = raw.trim();
   if (!value) return false;
-  if (value.startsWith('/')) return true;
-  if (value.startsWith('blob:')) return true;
-  return isSafeHttpUrl(value);
+  if (value.includes('\\')) return false;
+  if (value.startsWith('//')) return false;
+
+  // Local root-relative asset paths (e.g. /assets/..., /src/assets/...)
+  if (value.startsWith('/')) {
+    try {
+      const parsed = new URL(value, 'https://local.invalid');
+      return (
+        parsed.origin === 'https://local.invalid' &&
+        parsed.pathname.startsWith('/') &&
+        !parsed.pathname.startsWith('//')
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // Temporary session uploads (explicit opt-in only)
+  if (value.startsWith('blob:')) {
+    if (!options.allowBlob) return false;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === 'blob:' && parsed.pathname.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  // Remote HTTPS image URLs only
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function validateImageFile(

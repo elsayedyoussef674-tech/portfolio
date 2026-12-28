@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LangMode, ThemeMode } from './data/siteContent';
-import { PortfolioProvider } from './context/PortfolioContext';
+import { PortfolioProvider, usePortfolio } from './context/PortfolioContext';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { ScrollPortalSection } from './components/ScrollPortalSection';
@@ -16,11 +16,57 @@ import { AdminPortal } from './components/admin/AdminPortal';
 
 type AppView = 'home' | 'projects' | 'project-details' | 'admin';
 
-export default function App() {
-  const [theme, setTheme] = useState<ThemeMode>('dark');
-  const [lang, setLang] = useState<LangMode>('en');
+function updateMetaTag(
+  attr: 'name' | 'property',
+  key: string,
+  content: string
+) {
+  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attr, key);
+    document.head.appendChild(tag);
+  }
+  if (tag.getAttribute('content') !== content) {
+    tag.setAttribute('content', content);
+  }
+}
+
+function readMetaContent(attr: 'name' | 'property', key: string): string {
+  return (
+    document.head
+      .querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
+      ?.getAttribute('content') ?? ''
+  );
+}
+
+function AppShell() {
+  const { settings } = usePortfolio();
+  const [theme, setTheme] = useState<ThemeMode>(() => settings.defaultTheme);
+  const [lang, setLang] = useState<LangMode>(() => settings.defaultLanguage);
   const [view, setView] = useState<AppView>('home');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+
+  // Capture initial HTML fallback metadata once before any dynamic updates
+  const fallbackMetaRef = useRef<{
+    title: string;
+    description: string;
+    ogTitle: string;
+    ogDescription: string;
+    twitterTitle: string;
+    twitterDescription: string;
+  } | null>(null);
+
+  if (fallbackMetaRef.current === null && typeof document !== 'undefined') {
+    fallbackMetaRef.current = {
+      title: document.title,
+      description: readMetaContent('name', 'description'),
+      ogTitle: readMetaContent('property', 'og:title'),
+      ogDescription: readMetaContent('property', 'og:description'),
+      twitterTitle: readMetaContent('name', 'twitter:title'),
+      twitterDescription: readMetaContent('name', 'twitter:description'),
+    };
+  }
 
   useEffect(() => {
     const root = document.documentElement;
@@ -36,6 +82,29 @@ export default function App() {
     root.lang = lang;
     root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
+
+  useEffect(() => {
+    const fallback = fallbackMetaRef.current;
+    if (!fallback) return;
+
+    const nextTitle = settings.siteTitle.trim();
+    const nextDescription = settings.metaDescription.trim();
+
+    document.title = nextTitle || fallback.title;
+    updateMetaTag('name', 'description', nextDescription || fallback.description);
+    updateMetaTag('property', 'og:title', nextTitle || fallback.ogTitle || fallback.title);
+    updateMetaTag(
+      'property',
+      'og:description',
+      nextDescription || fallback.ogDescription || fallback.description
+    );
+    updateMetaTag('name', 'twitter:title', nextTitle || fallback.twitterTitle || fallback.title);
+    updateMetaTag(
+      'name',
+      'twitter:description',
+      nextDescription || fallback.twitterDescription || fallback.description
+    );
+  }, [settings.siteTitle, settings.metaDescription]);
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
@@ -79,7 +148,6 @@ export default function App() {
   }, []);
 
   return (
-    <PortfolioProvider>
       <div
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
         className="min-h-screen bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300"
@@ -155,6 +223,13 @@ export default function App() {
           </>
         )}
       </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PortfolioProvider>
+      <AppShell />
     </PortfolioProvider>
   );
 }

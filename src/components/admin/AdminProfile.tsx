@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Upload } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { isSafeHttpUrl, isValidEmail, validateImageFile } from '../../utils/validation';
+import { isSafeHttpUrl, isSafeImageSrc, isValidEmail, validateImageFile } from '../../utils/validation';
 
 interface AdminProfileProps {
   lang: LangMode;
@@ -125,11 +125,13 @@ export function AdminProfile({ lang }: AdminProfileProps) {
           {lang === 'en' ? 'Identity & Portrait' : 'الهوية والصورة الشخصية'}
         </h2>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <img
-            src={draft.profileImage}
-            alt="Profile preview"
-            className="w-20 h-24 object-cover object-[50%_18%] bg-[#061014] border border-[var(--ye-border)]"
-          />
+          {isSafeImageSrc(draft.profileImage, { allowBlob: true }) && (
+            <img
+              src={draft.profileImage}
+              alt="Profile preview"
+              className="w-20 h-24 object-cover object-[50%_18%] bg-[#061014] border border-[var(--ye-border)]"
+            />
+          )}
           <div className="space-y-1.5">
             <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
               <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
@@ -219,6 +221,37 @@ export function AdminProfile({ lang }: AdminProfileProps) {
               className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
             />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">About Headline (EN)</label>
+              <textarea
+                rows={2}
+                value={draft.aboutHeadline.en}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    aboutHeadline: { ...draft.aboutHeadline, en: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">عنوان قسم عنّي (عربي)</label>
+              <textarea
+                dir="rtl"
+                rows={2}
+                value={draft.aboutHeadline.ar}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    aboutHeadline: { ...draft.aboutHeadline, ar: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+          </div>
           <div className="space-y-1">
             <label className="text-[12px] text-[var(--ye-muted)]">About Intro (EN)</label>
             <textarea
@@ -227,7 +260,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
               onChange={(e) =>
                 setDraft({ ...draft, aboutIntro: { ...draft.aboutIntro, en: e.target.value } })
               }
-              className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
+              className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
             />
           </div>
           <div className="space-y-1">
@@ -239,8 +272,70 @@ export function AdminProfile({ lang }: AdminProfileProps) {
               onChange={(e) =>
                 setDraft({ ...draft, aboutIntro: { ...draft.aboutIntro, ar: e.target.value } })
               }
-              className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
+              className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
             />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">Academic Background (EN)</label>
+              <textarea
+                rows={3}
+                value={draft.academicBackground.en}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    academicBackground: { ...draft.academicBackground, en: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">الخلفية الأكاديمية (عربي)</label>
+              <textarea
+                dir="rtl"
+                rows={3}
+                value={draft.academicBackground.ar}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    academicBackground: { ...draft.academicBackground, ar: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">Interests (EN)</label>
+              <textarea
+                rows={3}
+                value={draft.interests.en}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    interests: { ...draft.interests, en: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">الاهتمامات (عربي)</label>
+              <textarea
+                dir="rtl"
+                rows={3}
+                value={draft.interests.ar}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    interests: { ...draft.interests, ar: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
@@ -251,7 +346,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
                 onChange={(e) =>
                   setDraft({ ...draft, careerGoals: { ...draft.careerGoals, en: e.target.value } })
                 }
-                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
               />
             </div>
             <div className="space-y-1">
@@ -263,7 +358,38 @@ export function AdminProfile({ lang }: AdminProfileProps) {
                 onChange={(e) =>
                   setDraft({ ...draft, careerGoals: { ...draft.careerGoals, ar: e.target.value } })
                 }
-                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">Approach (EN)</label>
+              <textarea
+                rows={3}
+                value={draft.approach.en}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    approach: { ...draft.approach, en: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">منهجية العمل (عربي)</label>
+              <textarea
+                dir="rtl"
+                rows={3}
+                value={draft.approach.ar}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    approach: { ...draft.approach, ar: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
               />
             </div>
           </div>

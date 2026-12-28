@@ -17,6 +17,7 @@ import {
   SiteSettings,
   SkillItem,
 } from '../data/portfolioData';
+import { isSafeImageSrc } from '../utils/validation';
 
 const STORAGE_KEY = 'youssef_portfolio_cms_v1';
 
@@ -62,10 +63,10 @@ const DEFAULT_STATE: PortfolioStoreState = {
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 function sanitizePersistedUrl(url: unknown, fallback: string): string {
-  if (typeof url !== 'string' || !url.trim()) return fallback;
-  // Object URLs created with URL.createObjectURL expire on page refresh
-  if (url.startsWith('blob:')) return fallback;
-  return url;
+  if (typeof url !== 'string' || !isSafeImageSrc(url, { allowBlob: false })) {
+    return fallback;
+  }
+  return url.trim();
 }
 
 function mergeProfile(raw: unknown): ProfileData {
@@ -116,9 +117,49 @@ function loadState(): PortfolioStoreState {
               '/src/assets/images/project_churn_analytics_1798471096189.jpg'
             ),
             gallery: Array.isArray(p.gallery)
-              ? p.gallery.filter((g) => typeof g === 'string' && g.trim() && !g.startsWith('blob:'))
+              ? p.gallery
+                  .filter((g): g is string => typeof g === 'string' && isSafeImageSrc(g, { allowBlob: false }))
+                  .map((g) => g.trim())
               : [],
             technologies: Array.isArray(p.technologies) ? p.technologies : [],
+            problemStatement: {
+              en: typeof p.problemStatement?.en === 'string' ? p.problemStatement.en : '',
+              ar: typeof p.problemStatement?.ar === 'string' ? p.problemStatement.ar : '',
+            },
+            implementationDetails: {
+              en:
+                typeof p.implementationDetails?.en === 'string'
+                  ? p.implementationDetails.en
+                  : '',
+              ar:
+                typeof p.implementationDetails?.ar === 'string'
+                  ? p.implementationDetails.ar
+                  : '',
+            },
+            goals: {
+              en: Array.isArray(p.goals?.en)
+                ? p.goals.en.filter((item): item is string => typeof item === 'string')
+                : [],
+              ar: Array.isArray(p.goals?.ar)
+                ? p.goals.ar.filter((item): item is string => typeof item === 'string')
+                : [],
+            },
+            features: {
+              en: Array.isArray(p.features?.en)
+                ? p.features.en.filter((item): item is string => typeof item === 'string')
+                : [],
+              ar: Array.isArray(p.features?.ar)
+                ? p.features.ar.filter((item): item is string => typeof item === 'string')
+                : [],
+            },
+            results: {
+              en: Array.isArray(p.results?.en)
+                ? p.results.en.filter((item): item is string => typeof item === 'string')
+                : [],
+              ar: Array.isArray(p.results?.ar)
+                ? p.results.ar.filter((item): item is string => typeof item === 'string')
+                : [],
+            },
           }))
       : INITIAL_PROJECTS;
 
@@ -134,11 +175,17 @@ function loadState(): PortfolioStoreState {
           }))
       : INITIAL_CERTIFICATES;
 
-    // Filter out expired blob: media entries so broken tiles never survive page reload
+    // Filter out unsafe or expired blob: media entries so broken tiles never survive page reload
     const media = Array.isArray(parsed.media)
       ? parsed.media.filter(
           (m): m is MediaAsset =>
-            Boolean(m && typeof m === 'object' && m.id && typeof m.url === 'string' && !m.url.startsWith('blob:'))
+            Boolean(
+              m &&
+                typeof m === 'object' &&
+                m.id &&
+                typeof m.url === 'string' &&
+                isSafeImageSrc(m.url, { allowBlob: false })
+            )
         )
       : INITIAL_MEDIA;
 

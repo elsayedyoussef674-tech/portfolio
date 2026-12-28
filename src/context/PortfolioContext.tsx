@@ -261,6 +261,95 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Load published projects from Django when the API has saved records.
+  // Keep the existing sample projects as a fallback while the database is empty or offline.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiProject = {
+      id: number;
+      title_en: string;
+      title_ar: string;
+      slug: string;
+      summary_en: string;
+      summary_ar: string;
+      description_en: string;
+      description_ar: string;
+      category: { name_en: string; name_ar: string; slug: string };
+      skills: Array<{ name_en: string }>;
+      thumbnail: string | null;
+      cover_image: string | null;
+      github_url: string;
+      demo_url: string;
+      status: 'published' | 'draft';
+      is_featured: boolean;
+      created_at: string;
+    };
+
+    const categoryMap: Record<string, ProjectItem['category']> = {
+      'Data Analysis': 'Data Analysis',
+      'Machine Learning': 'Machine Learning',
+      'Data Visualization': 'Data Visualization',
+      'NLP & AI': 'NLP & AI',
+    };
+
+    apiRequest<ApiProject[]>('/projects/')
+      .then((apiProjects) => {
+        if (!isActive || !Array.isArray(apiProjects) || apiProjects.length === 0) return;
+
+        const mappedProjects: ProjectItem[] = apiProjects.map((project) => ({
+          id: String(project.id),
+          slug: project.slug,
+          title: {
+            en: project.title_en,
+            ar: project.title_ar || project.title_en,
+          },
+          shortDescription: {
+            en: project.summary_en || project.description_en,
+            ar: project.summary_ar || project.description_ar || project.summary_en,
+          },
+          fullDescription: {
+            en: project.description_en || project.summary_en,
+            ar: project.description_ar || project.summary_ar || project.description_en,
+          },
+          problemStatement: { en: '', ar: '' },
+          goals: { en: [], ar: [] },
+          implementationDetails: { en: '', ar: '' },
+          features: { en: [], ar: [] },
+          results: { en: [], ar: [] },
+          category: categoryMap[project.category?.name_en] ?? 'Data Analysis',
+          technologies: Array.isArray(project.skills)
+            ? project.skills.map((skill) => skill.name_en)
+            : [],
+          image:
+            project.cover_image ||
+            project.thumbnail ||
+            '/src/assets/images/project_churn_analytics_1798471096189.jpg',
+          gallery: [project.cover_image || project.thumbnail].filter(
+            (image): image is string => Boolean(image)
+          ),
+          githubUrl: project.github_url || '',
+          liveDemoUrl: project.demo_url || '',
+          featured: project.is_featured,
+          status: project.status,
+          year: project.created_at ? new Date(project.created_at).getFullYear().toString() : '',
+          isSample: false,
+        }));
+
+        setState((current) => ({
+          ...current,
+          projects: mappedProjects,
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load projects from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));

@@ -96,9 +96,5 @@ class MediaAssetSerializer(serializers.ModelSerializer):
 class ContactMessageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ContactMessage
-        fields = (
-            "name",
-            "email",
-            "subject",
-            "message",
-        )
+        fields = ("id", "name", "email", "subject", "message", "is_read", "created_at")
+        read_only_fields = ("id", "name", "email", "subject", "message", "created_at")

@@ -18,7 +18,7 @@ import {
   SkillItem,
 } from '../data/portfolioData';
 import { isSafeImageSrc } from '../utils/validation';
-import { apiRequest } from '../services/api';
+import { apiMutation, apiRequest } from '../services/api';
 
 const STORAGE_KEY = 'youssef_portfolio_cms_v1';
 
@@ -35,9 +35,9 @@ interface PortfolioStoreState {
 
 interface PortfolioContextValue extends PortfolioStoreState {
   updateProfile: (next: ProfileData) => void;
-  upsertProject: (project: ProjectItem) => void;
-  deleteProject: (id: string) => void;
-  toggleProjectFeatured: (id: string) => void;
+  upsertProject: (project: ProjectItem) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  toggleProjectFeatured: (id: string) => Promise<void>;
   upsertSkill: (skill: SkillItem) => void;
   deleteSkill: (id: string) => void;
   upsertCertificate: (cert: CertificateItem) => void;
@@ -560,52 +560,69 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         profile: next,
         activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en),
       })),
-    upsertProject: (project) =>
+    upsertProject: async (project) => {
+      const categories = await apiRequest<Array<{ id: number; name_en: string }>>('/categories/');
+      const category = categories.find((item) => item.name_en === project.category);
+      if (!category) throw new Error('Project category was not found. Add it in Django Admin first.');
+      const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
+      const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
+      const payload = {
+        title_en: project.title.en,
+        title_ar: project.title.ar,
+        slug: project.slug,
+        summary_en: project.shortDescription.en,
+        summary_ar: project.shortDescription.ar,
+        description_en: project.fullDescription.en,
+        description_ar: project.fullDescription.ar,
+        category_id: category.id,
+        skill_ids: skillIds,
+        github_url: project.githubUrl,
+        demo_url: project.liveDemoUrl,
+        status: project.status,
+        is_featured: project.featured,
+      };
+      const isExisting = /^\\d+$/.test(project.id);
+      const saved = await apiMutation<{ id: number; slug: string }> (
+        isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
+        isExisting ? 'PATCH' : 'POST',
+        payload
+      );
+      const persisted = { ...project, id: String(saved.id), slug: saved.slug, isSample: false };
       setState((s) => {
-        const exists = s.projects.some((p) => p.id === project.id);
-        const projects = exists
-          ? s.projects.map((p) => (p.id === project.id ? project : p))
-          : [project, ...s.projects];
+        const exists = s.projects.some((p) => p.id === persisted.id || p.id === project.id);
         return {
           ...s,
-          projects,
-          activity: pushActivity(
-            s.activity,
-            exists ? 'Updated project' : 'Added new project',
-            exists ? 'تم تعديل مشروع' : 'تمت إضافة مشروع جديد',
-            project.title.en
-          ),
+          projects: exists
+            ? s.projects.map((p) => p.id === project.id || p.id === persisted.id ? persisted : p)
+            : [persisted, ...s.projects],
+          activity: pushActivity(s.activity, exists ? 'Updated project' : 'Added new project', exists ? 'تم تعديل مشروع' : 'تمت إضافة مشروع جديد', project.title.en),
         };
-      }),
-    deleteProject: (id) =>
-      setState((s) => {
-        const found = s.projects.find((p) => p.id === id);
-        return {
-          ...s,
-          projects: s.projects.filter((p) => p.id !== id),
-          activity: pushActivity(
-            s.activity,
-            'Deleted project',
-            'تم حذف مشروع',
-            found?.title.en ?? id
-          ),
-        };
-      }),
-    toggleProjectFeatured: (id) =>
-      setState((s) => {
-        const found = s.projects.find((p) => p.id === id);
-        if (!found) return s;
-        return {
-          ...s,
-          projects: s.projects.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p)),
-          activity: pushActivity(
-            s.activity,
-            found.featured ? 'Unfeatured project' : 'Featured project',
-            found.featured ? 'إلغاء تمييز مشروع' : 'تمييز مشروع',
-            found.title.en
-          ),
-        };
-      }),
+      });
+    },
+    deleteProject: async (id) => {
+      const found = state.projects.find((p) => p.id === id);
+      if (/^\\d+$/.test(id)) {
+        const slug = found?.slug;
+        if (!slug) throw new Error('Project slug is missing.');
+        await apiMutation<unknown>(`/projects/${encodeURIComponent(slug)}/`, 'DELETE');
+      }
+      setState((s) => ({
+        ...s,
+        projects: s.projects.filter((p) => p.id !== id),
+        activity: pushActivity(s.activity, 'Deleted project', 'تم حذف مشروع', found?.title.en ?? id),
+      }));
+    },
+    toggleProjectFeatured: async (id) => {
+      const found = state.projects.find((p) => p.id === id);
+      if (!found) return;
+      if (!/^\\d+$/.test(id)) throw new Error('Save this project to the database before changing its featured status.');
+      await apiMutation<unknown>(`/projects/${encodeURIComponent(found.slug)}/`, 'PATCH', { is_featured: !found.featured });
+      setState((s) => ({
+        ...s,
+        projects: s.projects.map((p) => p.id === id ? { ...p, featured: !p.featured } : p),
+        activity: pushActivity(s.activity, found.featured ? 'Unfeatured project' : 'Featured project', found.featured ? 'إلغاء تمييز مشروع' : 'تمييز مشروع', found.title.en),
+      }));
+    },
     upsertSkill: (skill) =>
       setState((s) => {
         const exists = s.skills.some((k) => k.id === skill.id);

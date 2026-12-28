@@ -1,5 +1,5 @@
 from rest_framework import generics
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission, SAFE_METHODS
 
 from .models import (
     Profile,
@@ -22,6 +22,19 @@ from .serializers import (
 )
 
 
+class IsAdminOrReadOnly(BasePermission):
+    """Allow public reads; require an authenticated staff user for mutations."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and (request.user.is_staff or request.user.is_superuser)
+        )
+
+
 class ProfileDetailView(generics.RetrieveAPIView):
     serializer_class = ProfileSerializer
     permission_classes = [AllowAny]
@@ -30,31 +43,29 @@ class ProfileDetailView(generics.RetrieveAPIView):
         return Profile.objects.first()
 
 
-class ProjectListView(generics.ListAPIView):
+class ProjectListView(generics.ListCreateAPIView):
     serializer_class = ProjectSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
-        return (
-            Project.objects
-            .filter(status=Project.ProjectStatus.PUBLISHED)
-            .select_related("category")
-            .prefetch_related("skills")
-        )
+        queryset = Project.objects.select_related("category").prefetch_related("skills")
+        user = self.request.user
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return queryset
+        return queryset.filter(status=Project.ProjectStatus.PUBLISHED)
 
 
-class ProjectDetailView(generics.RetrieveAPIView):
+class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProjectSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
     lookup_field = "slug"
 
     def get_queryset(self):
-        return (
-            Project.objects
-            .filter(status=Project.ProjectStatus.PUBLISHED)
-            .select_related("category")
-            .prefetch_related("skills")
-        )
+        queryset = Project.objects.select_related("category").prefetch_related("skills")
+        user = self.request.user
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return queryset
+        return queryset.filter(status=Project.ProjectStatus.PUBLISHED)
 
 
 class ProjectCategoryListView(generics.ListAPIView):
@@ -85,6 +96,7 @@ class ContactMessageCreateView(generics.CreateAPIView):
     queryset = ContactMessage.objects.all()
     serializer_class = ContactMessageSerializer
     permission_classes = [AllowAny]
+
 
 # ---------------------------------------------------------------------------
 # Admin authentication and password recovery
@@ -197,9 +209,8 @@ def password_reset_request(request):
             fail_silently=False,
         )
 
-    # Always return the same response so email addresses cannot be enumerated.
     return JsonResponse({
-        "detail": "If an eligible account exists, a password reset link will be sent."
+        "detail": "If an eligible account exists, a reset link will be sent."
     })
 
 

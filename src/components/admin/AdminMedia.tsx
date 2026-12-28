@@ -14,6 +14,8 @@ export function AdminMedia({ lang }: AdminMediaProps) {
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState<'all' | MediaAsset['folder']>('all');
   const [error, setError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [folderForUpload, setFolderForUpload] = useState<MediaAsset['folder']>('projects');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -24,7 +26,7 @@ export function AdminMedia({ lang }: AdminMediaProps) {
     });
   }, [media, query, folder]);
 
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -34,15 +36,12 @@ export function AdminMedia({ lang }: AdminMediaProps) {
       setError(err);
       return;
     }
-    addMedia({
-      id: `med-${Date.now()}`,
-      name: file.name,
-      url: URL.createObjectURL(file),
-      type: file.type as MediaAsset['type'],
-      sizeBytes: file.size,
-      uploadedAt: new Date().toISOString().slice(0, 10),
-      folder: 'projects',
-    });
+    setIsUploading(true);
+    addMedia(file, folderForUpload)
+      .catch((uploadError: unknown) => {
+        setError(uploadError instanceof Error ? uploadError.message : 'Upload failed. Please try again.');
+      })
+      .finally(() => setIsUploading(false));
   };
 
   return (
@@ -54,8 +53,8 @@ export function AdminMedia({ lang }: AdminMediaProps) {
           </h1>
           <p className="text-[13.5px] text-[var(--ye-muted)]">
             {lang === 'en'
-              ? 'JPG, PNG, and WebP up to 5 MB. Uploaded files preview for the current session only until backend storage is connected.'
-              : 'صيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت. الملفات المرفوعة للعرض في الجلسة الحالية فقط لحين ربط التخزين الخلفي.'}
+              ? 'JPG, PNG, and WebP up to 5 MB. Files are stored on the server.'
+              : 'صيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت. يتم حفظ الملفات على السيرفر.'}
           </p>
         </div>
 
@@ -67,11 +66,12 @@ export function AdminMedia({ lang }: AdminMediaProps) {
           }}
         >
           <Upload className="w-4 h-4" />
-          <span>{lang === 'en' ? 'Upload Image' : 'رفع صورة'}</span>
+          <span>{isUploading ? (lang === 'en' ? 'Uploading...' : 'جارٍ الرفع...') : (lang === 'en' ? 'Upload Image' : 'رفع صورة')}</span>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="hidden"
+            disabled={isUploading}
             onChange={handleUpload}
           />
         </label>
@@ -88,6 +88,15 @@ export function AdminMedia({ lang }: AdminMediaProps) {
       )}
 
       <div className="flex flex-col sm:flex-row gap-3">
+        <select
+          value={folderForUpload}
+          onChange={(e) => setFolderForUpload(e.target.value as MediaAsset['folder'])}
+          className="px-3.5 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13px]"
+        >
+          <option value="portraits">{lang === 'en' ? 'Upload to Portraits' : 'رفع إلى الصور الشخصية'}</option>
+          <option value="projects">{lang === 'en' ? 'Upload to Projects' : 'رفع إلى المشاريع'}</option>
+          <option value="certificates">{lang === 'en' ? 'Upload to Certificates' : 'رفع إلى الشهادات'}</option>
+        </select>
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[var(--ye-muted)] absolute top-1/2 -translate-y-1/2 start-3.5" />
           <input
@@ -152,7 +161,7 @@ export function AdminMedia({ lang }: AdminMediaProps) {
               </div>
               <button
                 type="button"
-                onClick={() => deleteMedia(asset.id)}
+                onClick={() => deleteMedia(asset.id).catch((deleteError: unknown) => setError(deleteError instanceof Error ? deleteError.message : 'Delete failed.'))}
                 aria-label={lang === 'en' ? `Delete ${asset.name}` : `حذف ${asset.name}`}
                 className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
               >

@@ -9,10 +9,23 @@ from .views import (
     CertificateListView,
     EducationListView,
     ContactMessageCreateView,
+    csrf_cookie,
+    admin_session,
+    admin_login,
+    admin_logout,
+    password_reset_request,
+    password_reset_confirm,
 )
 
 
 urlpatterns = [
+    path("auth/csrf/", csrf_cookie, name="auth-csrf"),
+    path("auth/session/", admin_session, name="auth-session"),
+    path("auth/login/", admin_login, name="auth-login"),
+    path("auth/logout/", admin_logout, name="auth-logout"),
+    path("auth/password-reset/", password_reset_request, name="password-reset"),
+    path("auth/password-reset/confirm/", password_reset_confirm, name="password-reset-confirm"),
+
     path("profile/", ProfileDetailView.as_view(), name="profile"),
 
     path("projects/", ProjectListView.as_view(), name="projects"),

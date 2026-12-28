@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Moon, Sun } from 'lucide-react';
 import { LangMode, ThemeMode } from '../../data/siteContent';
 
@@ -27,6 +27,13 @@ export function AdminLogin({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +55,8 @@ export function AdminLogin({
       return;
     }
     setLoading(true);
-    window.setTimeout(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
       setLoading(false);
       onLoginSuccess();
     }, 650);
@@ -140,6 +148,7 @@ export function AdminLogin({
             <input
               id="admin-email"
               type="text"
+              dir="ltr"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[14px]"
@@ -153,6 +162,7 @@ export function AdminLogin({
             <div className="relative">
               <input
                 id="admin-pass"
+                dir="ltr"
                 type={showPass ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -185,7 +195,7 @@ export function AdminLogin({
           </div>
 
           {error && (
-            <div className="px-3.5 py-2.5 text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+            <div role="alert" className="px-3.5 py-2.5 text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
               {error}
             </div>
           )}

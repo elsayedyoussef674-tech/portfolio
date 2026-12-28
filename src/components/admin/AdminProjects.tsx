@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pencil,
   Plus,
@@ -16,6 +16,7 @@ import {
 } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl, slugify, validateImageFile } from '../../utils/validation';
 
 interface AdminProjectsProps {
   lang: LangMode;
@@ -55,10 +56,30 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   const [formError, setFormError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ProjectItem | null>(null);
   const [toast, setToast] = useState('');
+  const toastRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastRef.current !== null) window.clearTimeout(toastRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!editing && !confirmDelete) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (confirmDelete) setConfirmDelete(null);
+        else setEditing(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, confirmDelete]);
 
   const notify = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 2500);
+    if (toastRef.current !== null) window.clearTimeout(toastRef.current);
+    toastRef.current = window.setTimeout(() => setToast(''), 2500);
   };
 
   const filtered = useMemo(() => {
@@ -76,7 +97,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   }, [projects, query, catFilter, statusFilter]);
 
   const openEditor = (proj?: ProjectItem) => {
-    const next = proj ? { ...proj } : EMPTY_PROJECT();
+    const next = proj ? { ...proj, gallery: [...proj.gallery] } : EMPTY_PROJECT();
     setEditing(next);
     setTechInput(next.technologies.join(', '));
     setFormError('');
@@ -84,11 +105,11 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
 
   const handleFilePreview = (e: React.ChangeEvent<HTMLInputElement>, target: 'main' | 'gallery') => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !editing) return;
-    if (!file.type.startsWith('image/')) {
-      setFormError(
-        lang === 'en' ? 'Only image files are supported.' : 'يُسمح فقط برفع ملفات الصور.'
-      );
+    const err = validateImageFile(file, lang);
+    if (err) {
+      setFormError(err);
       return;
     }
     const url = URL.createObjectURL(file);
@@ -111,14 +132,33 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       );
       return;
     }
+    if (editing.githubUrl.trim() && !isSafeHttpUrl(editing.githubUrl)) {
+      setFormError(
+        lang === 'en'
+          ? 'GitHub URL must start with https:// or http://'
+          : 'يجب أن يبدأ رابط GitHub بـ https:// أو http://'
+      );
+      return;
+    }
+    if (editing.liveDemoUrl.trim() && !isSafeHttpUrl(editing.liveDemoUrl)) {
+      setFormError(
+        lang === 'en'
+          ? 'Live Demo URL must start with https:// or http://'
+          : 'يجب أن يبدأ رابط المعاينة بـ https:// أو http://'
+      );
+      return;
+    }
     const techs = techInput
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
     upsertProject({
       ...editing,
-      slug: editing.slug || editing.title.en.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      slug: editing.slug.trim() || slugify(editing.title.en) || editing.id,
       technologies: techs,
+      githubUrl: editing.githubUrl.trim(),
+      liveDemoUrl: editing.liveDemoUrl.trim(),
+      year: editing.year.trim() || '2026',
       title: {
         en: editing.title.en.trim(),
         ar: editing.title.ar.trim() || editing.title.en.trim(),
@@ -336,15 +376,16 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label={lang === 'en' ? 'Close project editor' : 'إغلاق المحرر'}
                 className="p-1.5 text-[var(--ye-muted)] hover:text-[var(--ye-text)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-6">
+            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-6" noValidate>
               {formError && (
-                <div className="px-3.5 py-2.5 text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+                <div role="alert" className="px-3.5 py-2.5 text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
                   {formError}
                 </div>
               )}
@@ -380,7 +421,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <label className="text-[12px] text-[var(--ye-muted)]">
                       {lang === 'en' ? 'Category' : 'التصنيف'}
@@ -398,6 +439,18 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[12px] text-[var(--ye-muted)]">
+                      {lang === 'en' ? 'Year' : 'السنة'}
+                    </label>
+                    <input
+                      type="text"
+                      value={editing.year}
+                      onChange={(e) => setEditing({ ...editing, year: e.target.value })}
+                      placeholder="2026"
+                      className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px] tabular-nums"
+                    />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[12px] text-[var(--ye-muted)]">
@@ -490,40 +543,66 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                     alt="Preview"
                     className="w-40 aspect-[16/10] object-cover border border-[var(--ye-border)] bg-[#061014] shrink-0"
                   />
-                  <div className="space-y-2">
-                    <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
-                      <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
-                      <span>{lang === 'en' ? 'Upload Main Image' : 'رفع الصورة الرئيسية'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleFilePreview(e, 'main')}
-                      />
-                    </label>
-                    <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer ms-2">
-                      <Plus className="w-4 h-4 text-[var(--ye-accent)]" />
-                      <span>{lang === 'en' ? 'Add Screenshot' : 'إضافة لقطة شاشة'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleFilePreview(e, 'gallery')}
-                      />
-                    </label>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-2">
+                      <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
+                        <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
+                        <span>{lang === 'en' ? 'Upload Main Image' : 'رفع الصورة الرئيسية'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => handleFilePreview(e, 'main')}
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
+                        <Plus className="w-4 h-4 text-[var(--ye-accent)]" />
+                        <span>{lang === 'en' ? 'Add Screenshot' : 'إضافة لقطة شاشة'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={(e) => handleFilePreview(e, 'gallery')}
+                        />
+                      </label>
+                    </div>
                     <p className="text-[11.5px] text-[var(--ye-muted)]">
                       {lang === 'en'
-                        ? `Gallery images attached: ${editing.gallery.length}`
-                        : `صور المعرض المرفقة: ${editing.gallery.length}`}
+                        ? `JPG/PNG/WebP up to 5 MB. Local uploads preview for the current session only. Gallery: ${editing.gallery.length}`
+                        : `صيغ JPG/PNG/WebP بحد أقصى 5 ميجابايت. المعاينة المحلية للجلسة الحالية فقط. المعرض: ${editing.gallery.length}`}
                     </p>
                   </div>
                 </div>
+
+                {editing.gallery.length > 0 && (
+                  <div className="flex flex-wrap gap-2.5">
+                    {editing.gallery.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="relative group w-20 aspect-[16/10] border border-[var(--ye-border)] bg-[#061014]">
+                        <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditing({
+                              ...editing,
+                              gallery: editing.gallery.filter((_, i) => i !== idx),
+                            })
+                          }
+                          aria-label={lang === 'en' ? 'Remove screenshot' : 'إزالة الصورة'}
+                          className="absolute -top-1.5 -end-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-[12px] text-[var(--ye-muted)]">GitHub URL</label>
                     <input
                       type="url"
+                      dir="ltr"
                       value={editing.githubUrl}
                       onChange={(e) => setEditing({ ...editing, githubUrl: e.target.value })}
                       placeholder="https://github.com/..."
@@ -534,6 +613,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                     <label className="text-[12px] text-[var(--ye-muted)]">Live Demo URL</label>
                     <input
                       type="url"
+                      dir="ltr"
                       value={editing.liveDemoUrl}
                       onChange={(e) => setEditing({ ...editing, liveDemoUrl: e.target.value })}
                       placeholder="https://..."

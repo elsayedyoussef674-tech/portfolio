@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { CertificateItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl, validateImageFile } from '../../utils/validation';
 
 interface AdminCertificatesProps {
   lang: LangMode;
@@ -13,11 +14,22 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
   const [editing, setEditing] = useState<CertificateItem | null>(null);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing]);
+
   const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !editing) return;
-    if (!file.type.startsWith('image/')) {
-      setError(lang === 'en' ? 'Please choose a valid image file.' : 'يرجى اختيار ملف صورة صالح.');
+    const err = validateImageFile(file, lang);
+    if (err) {
+      setError(err);
       return;
     }
     setEditing({ ...editing, image: URL.createObjectURL(file) });
@@ -34,8 +46,19 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
       );
       return;
     }
+    if (editing.verificationUrl.trim() && !isSafeHttpUrl(editing.verificationUrl)) {
+      setError(
+        lang === 'en'
+          ? 'Verification URL must start with https:// or http://'
+          : 'يجب أن يبدأ رابط التحقق بـ https:// أو http://'
+      );
+      return;
+    }
     upsertCertificate({
       ...editing,
+      organization: editing.organization.trim(),
+      credentialId: editing.credentialId.trim(),
+      verificationUrl: editing.verificationUrl.trim(),
       name: {
         en: editing.name.en.trim(),
         ar: editing.name.ar.trim() || editing.name.en.trim(),
@@ -84,6 +107,13 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
         </button>
       </div>
 
+      {certificates.length === 0 ? (
+        <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
+          {lang === 'en'
+            ? 'No certificates added yet. Click "Add Certificate" to create one.'
+            : 'لا توجد شهادات مضافة حالياً. اضغط "إضافة شهادة" لإنشاء سجل جديد.'}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {certificates.map((cert) => (
           <div
@@ -111,11 +141,11 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
             </div>
 
             <div className="px-5 py-3 border-t border-[var(--ye-border)] flex items-center justify-between gap-2">
-              {cert.verificationUrl ? (
+              {isSafeHttpUrl(cert.verificationUrl) ? (
                 <a
                   href={cert.verificationUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-[12px] text-[var(--ye-accent)] hover:underline"
                 >
                   <span>{lang === 'en' ? 'Verify' : 'تحقق'}</span>
@@ -129,6 +159,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  aria-label={lang === 'en' ? `Edit ${cert.name.en}` : `تعديل ${cert.name.ar}`}
                   onClick={() => {
                     setEditing(cert);
                     setError('');
@@ -139,6 +170,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                 </button>
                 <button
                   type="button"
+                  aria-label={lang === 'en' ? `Delete ${cert.name.en}` : `حذف ${cert.name.ar}`}
                   onClick={() => deleteCertificate(cert.id)}
                   className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                 >
@@ -149,6 +181,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
           </div>
         ))}
       </div>
+      )}
 
       {editing && (
         <div
@@ -172,28 +205,45 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                     ? 'Add Certificate'
                     : 'إضافة شهادة'}
               </h2>
-              <button type="button" onClick={() => setEditing(null)} className="cursor-pointer">
+              <button
+                type="button"
+                aria-label={lang === 'en' ? 'Close modal' : 'إغلاق'}
+                onClick={() => setEditing(null)}
+                className="cursor-pointer"
+              >
                 <X className="w-5 h-5 text-[var(--ye-muted)]" />
               </button>
             </div>
 
             {error && (
-              <p className="text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10 px-3 py-2">
+              <p role="alert" className="text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10 px-3 py-2">
                 {error}
               </p>
             )}
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <img
                 src={editing.image}
                 alt="Certificate preview"
-                className="w-28 aspect-[16/10] object-cover border border-[var(--ye-border)] bg-[#061014]"
+                className="w-28 aspect-[16/10] object-cover border border-[var(--ye-border)] bg-[#061014] shrink-0"
               />
-              <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
-                <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
-                <span>{lang === 'en' ? 'Upload Image' : 'رفع صورة الشهادة'}</span>
-                <input type="file" accept="image/*" className="hidden" onChange={handleImage} />
-              </label>
+              <div className="space-y-1.5">
+                <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
+                  <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
+                  <span>{lang === 'en' ? 'Upload Image' : 'رفع صورة الشهادة'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleImage}
+                  />
+                </label>
+                <p className="text-[11px] text-[var(--ye-muted)]">
+                  {lang === 'en'
+                    ? 'JPG/PNG/WebP up to 5 MB (session preview only).'
+                    : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت (معاينة للجلسة الحالية).'}
+                </p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -261,8 +311,10 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                 <label className="text-[12px] text-[var(--ye-muted)]">Verification URL</label>
                 <input
                   type="url"
+                  dir="ltr"
                   value={editing.verificationUrl}
                   onChange={(e) => setEditing({ ...editing, verificationUrl: e.target.value })}
+                  placeholder="https://..."
                   className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
                 />
               </div>

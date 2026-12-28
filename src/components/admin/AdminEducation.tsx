@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { EducationItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
@@ -13,6 +13,16 @@ export function AdminEducation({ lang }: AdminEducationProps) {
   const [editing, setEditing] = useState<EducationItem | null>(null);
   const [courseInputEn, setCourseInputEn] = useState('');
   const [courseInputAr, setCourseInputAr] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing]);
 
   const openEditor = (item?: EducationItem) => {
     const next: EducationItem = item ?? {
@@ -30,19 +40,46 @@ export function AdminEducation({ lang }: AdminEducationProps) {
     setEditing(next);
     setCourseInputEn(next.coursework.en.join(', '));
     setCourseInputAr(next.coursework.ar.join(', '));
+    setError('');
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing || !editing.institution.en.trim()) return;
+    if (!editing || !editing.institution.en.trim()) {
+      setError(
+        lang === 'en' ? 'Institution name (EN) is required.' : 'اسم المؤسسة التعليمية مطلوب.'
+      );
+      return;
+    }
     upsertEducation({
       ...editing,
+      institution: {
+        en: editing.institution.en.trim(),
+        ar: editing.institution.ar.trim() || editing.institution.en.trim(),
+      },
+      degree: {
+        en: editing.degree.en.trim(),
+        ar: editing.degree.ar.trim() || editing.degree.en.trim(),
+      },
+      major: {
+        en: editing.major.en.trim(),
+        ar: editing.major.ar.trim() || editing.major.en.trim(),
+      },
+      location: {
+        en: editing.location.en.trim(),
+        ar: editing.location.ar.trim() || editing.location.en.trim(),
+      },
+      description: {
+        en: editing.description.en.trim(),
+        ar: editing.description.ar.trim() || editing.description.en.trim(),
+      },
       coursework: {
         en: courseInputEn.split(',').map((s) => s.trim()).filter(Boolean),
         ar: courseInputAr.split(',').map((s) => s.trim()).filter(Boolean),
       },
     });
     setEditing(null);
+    setError('');
   };
 
   return (
@@ -73,6 +110,13 @@ export function AdminEducation({ lang }: AdminEducationProps) {
         </button>
       </div>
 
+      {education.length === 0 ? (
+        <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
+          {lang === 'en'
+            ? 'No education records added yet.'
+            : 'لا توجد سجلات تعليمية مضافة بعد.'}
+        </div>
+      ) : (
       <div className="space-y-4">
         {[...education]
           .sort((a, b) => a.order - b.order)
@@ -100,6 +144,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  aria-label={lang === 'en' ? `Edit ${item.institution.en}` : `تعديل ${item.institution.ar}`}
                   onClick={() => openEditor(item)}
                   className="p-2 border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer"
                 >
@@ -107,6 +152,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
                 </button>
                 <button
                   type="button"
+                  aria-label={lang === 'en' ? `Delete ${item.institution.en}` : `حذف ${item.institution.ar}`}
                   onClick={() => deleteEducation(item.id)}
                   className="p-2 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                 >
@@ -116,6 +162,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
             </div>
           ))}
       </div>
+      )}
 
       {editing && (
         <div
@@ -133,17 +180,27 @@ export function AdminEducation({ lang }: AdminEducationProps) {
               <h2 className="text-[18px] font-bold">
                 {lang === 'en' ? 'Education Record' : 'سجل التعليم'}
               </h2>
-              <button type="button" onClick={() => setEditing(null)} className="cursor-pointer">
+              <button
+                type="button"
+                aria-label={lang === 'en' ? 'Close modal' : 'إغلاق'}
+                onClick={() => setEditing(null)}
+                className="cursor-pointer"
+              >
                 <X className="w-5 h-5 text-[var(--ye-muted)]" />
               </button>
             </div>
+
+            {error && (
+              <p role="alert" className="text-[12.5px] text-rose-400 border border-rose-500/40 bg-rose-500/10 px-3 py-2">
+                {error}
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-[12px] text-[var(--ye-muted)]">Institution (EN) *</label>
                 <input
                   type="text"
-                  required
                   value={editing.institution.en}
                   onChange={(e) =>
                     setEditing({
@@ -184,6 +241,21 @@ export function AdminEducation({ lang }: AdminEducationProps) {
                 />
               </div>
               <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">الدرجة العلمية (عربي)</label>
+                <input
+                  dir="rtl"
+                  type="text"
+                  value={editing.degree.ar}
+                  onChange={(e) =>
+                    setEditing({ ...editing, degree: { ...editing.degree, ar: e.target.value } })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
                 <label className="text-[12px] text-[var(--ye-muted)]">Major (EN)</label>
                 <input
                   type="text"
@@ -194,9 +266,47 @@ export function AdminEducation({ lang }: AdminEducationProps) {
                   className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
                 />
               </div>
+              <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">التخصص (عربي)</label>
+                <input
+                  dir="rtl"
+                  type="text"
+                  value={editing.major.ar}
+                  onChange={(e) =>
+                    setEditing({ ...editing, major: { ...editing.major, ar: e.target.value } })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">Location (EN)</label>
+                <input
+                  type="text"
+                  value={editing.location.en}
+                  onChange={(e) =>
+                    setEditing({ ...editing, location: { ...editing.location, en: e.target.value } })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">الموقع (عربي)</label>
+                <input
+                  dir="rtl"
+                  type="text"
+                  value={editing.location.ar}
+                  onChange={(e) =>
+                    setEditing({ ...editing, location: { ...editing.location, ar: e.target.value } })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <label className="text-[12px] text-[var(--ye-muted)]">Start Date</label>
                 <input
@@ -221,25 +331,42 @@ export function AdminEducation({ lang }: AdminEducationProps) {
                   type="number"
                   min={1}
                   value={editing.order}
-                  onChange={(e) => setEditing({ ...editing, order: Number(e.target.value) || 1 })}
+                  onChange={(e) => setEditing({ ...editing, order: Math.max(1, Number(e.target.value) || 1) })}
                   className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px] tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[12px] text-[var(--ye-muted)]">Description (EN)</label>
-              <textarea
-                rows={3}
-                value={editing.description.en}
-                onChange={(e) =>
-                  setEditing({
-                    ...editing,
-                    description: { ...editing.description, en: e.target.value },
-                  })
-                }
-                className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">Description (EN)</label>
+                <textarea
+                  rows={3}
+                  value={editing.description.en}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      description: { ...editing.description, en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[12px] text-[var(--ye-muted)]">الوصف (عربي)</label>
+                <textarea
+                  dir="rtl"
+                  rows={3}
+                  value={editing.description.ar}
+                  onChange={(e) =>
+                    setEditing({
+                      ...editing,
+                      description: { ...editing.description, ar: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
+                />
+              </div>
             </div>
 
             <div className="space-y-1">

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, X } from 'luc
 import { CATEGORY_LABELS } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl } from '../../utils/validation';
 
 interface ProjectDetailsPageProps {
   projectId: string;
@@ -22,7 +23,9 @@ export function ProjectDetailsPage({
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const CornerArrow = isRtl ? ArrowUpLeft : ArrowUpRight;
 
-  const project = projects.find((p) => p.id === projectId);
+  const project = projects.find(
+    (p) => (p.id === projectId || p.slug === projectId) && p.status === 'published'
+  );
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,11 +43,16 @@ export function ProjectDetailsPage({
 
   if (!project) {
     return (
-      <main className="min-h-screen pt-[128px] pb-24 px-6 bg-[var(--ye-bg)] text-[var(--ye-text)]">
+      <div className="min-h-screen pt-[128px] pb-24 px-6 bg-[var(--ye-bg)] text-[var(--ye-text)]">
         <div className="max-w-[760px] mx-auto text-center space-y-5">
           <h1 className="text-2xl font-bold">
             {lang === 'en' ? 'Project not found' : 'المشروع غير موجود'}
           </h1>
+          <p className="text-[14px] text-[var(--ye-muted)]">
+            {lang === 'en'
+              ? 'This project may have been removed or is currently saved as a draft.'
+              : 'ربما تم حذف هذا المشروع أو أنه محفوظ حالياً كمسودة.'}
+          </p>
           <button
             type="button"
             onClick={onBack}
@@ -53,7 +61,7 @@ export function ProjectDetailsPage({
             {lang === 'en' ? 'Back to Projects' : 'العودة للمشاريع'}
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -61,8 +69,12 @@ export function ProjectDetailsPage({
     .filter((p) => p.id !== project.id && p.status === 'published')
     .slice(0, 2);
 
+  const goals = project.goals[lang].filter(Boolean);
+  const features = project.features[lang].filter(Boolean);
+  const results = project.results[lang].filter(Boolean);
+
   return (
-    <main className="min-h-screen pt-[108px] pb-28 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300">
+    <div className="min-h-screen pt-[108px] pb-28 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300">
       <div className="max-w-[1160px] mx-auto">
         <button
           type="button"
@@ -109,11 +121,11 @@ export function ProjectDetailsPage({
           </p>
 
           <div className="flex flex-wrap items-center gap-3.5 pt-2">
-            {project.githubUrl && (
+            {isSafeHttpUrl(project.githubUrl) && (
               <a
                 href={project.githubUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-[13px] font-semibold transition-opacity hover:opacity-90"
                 style={{
                   backgroundColor: 'var(--ye-accent)',
@@ -124,11 +136,11 @@ export function ProjectDetailsPage({
                 <span>{lang === 'en' ? 'GitHub Repository' : 'مستودع GitHub'}</span>
               </a>
             )}
-            {project.liveDemoUrl && (
+            {isSafeHttpUrl(project.liveDemoUrl) && (
               <a
                 href={project.liveDemoUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-[13px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] transition-colors"
               >
                 <span>{lang === 'en' ? 'Live Demo' : 'معاينة مباشرة'}</span>
@@ -206,64 +218,76 @@ export function ProjectDetailsPage({
         </section>
 
         {/* Goals & Key Features */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-12 py-16 border-b border-[var(--ye-border)]">
-          <div className="space-y-5">
-            <h2 className="text-[20px] font-bold">
-              {lang === 'en' ? 'Project Goals' : 'أهداف المشروع'}
-            </h2>
-            <ul className="space-y-3 text-[14.5px] leading-[1.65] text-[var(--ye-muted)]">
-              {project.goals[lang].map((goal, idx) => (
-                <li key={goal} className="flex gap-3">
-                  <span className="font-bold tabular-nums text-[var(--ye-accent)] shrink-0">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  <span>{goal}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {(goals.length > 0 || features.length > 0) && (
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-12 py-16 border-b border-[var(--ye-border)]">
+            {goals.length > 0 && (
+              <div className="space-y-5">
+                <h2 className="text-[20px] font-bold">
+                  {lang === 'en' ? 'Project Goals' : 'أهداف المشروع'}
+                </h2>
+                <ul className="space-y-3 text-[14.5px] leading-[1.65] text-[var(--ye-muted)]">
+                  {goals.map((goal, idx) => (
+                    <li key={`${idx}-${goal}`} className="flex gap-3">
+                      <span className="font-bold tabular-nums text-[var(--ye-accent)] shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span>{goal}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-          <div className="space-y-5">
-            <h2 className="text-[20px] font-bold">
-              {lang === 'en' ? 'Key Features' : 'أبرز المميزات'}
-            </h2>
-            <ul className="space-y-3 text-[14.5px] leading-[1.65] text-[var(--ye-muted)]">
-              {project.features[lang].map((feat, idx) => (
-                <li key={feat} className="flex gap-3">
-                  <span className="font-bold tabular-nums text-[var(--ye-accent)] shrink-0">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+            {features.length > 0 && (
+              <div className="space-y-5">
+                <h2 className="text-[20px] font-bold">
+                  {lang === 'en' ? 'Key Features' : 'أبرز المميزات'}
+                </h2>
+                <ul className="space-y-3 text-[14.5px] leading-[1.65] text-[var(--ye-muted)]">
+                  {features.map((feat, idx) => (
+                    <li key={`${idx}-${feat}`} className="flex gap-3">
+                      <span className="font-bold tabular-nums text-[var(--ye-accent)] shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Implementation & Outcomes */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-12 py-16 border-b border-[var(--ye-border)]">
-          <div className="space-y-4">
-            <h2 className="text-[20px] font-bold">
-              {lang === 'en' ? 'Implementation Details' : 'تفاصيل التنفيذ'}
-            </h2>
-            <p className="text-[14.5px] leading-[1.75] text-[var(--ye-muted)]">
-              {project.implementationDetails[lang]}
-            </p>
-          </div>
+        {(project.implementationDetails[lang].trim() || results.length > 0) && (
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-12 py-16 border-b border-[var(--ye-border)]">
+            {project.implementationDetails[lang].trim() && (
+              <div className="space-y-4">
+                <h2 className="text-[20px] font-bold">
+                  {lang === 'en' ? 'Implementation Details' : 'تفاصيل التنفيذ'}
+                </h2>
+                <p className="text-[14.5px] leading-[1.75] text-[var(--ye-muted)]">
+                  {project.implementationDetails[lang]}
+                </p>
+              </div>
+            )}
 
-          <div className="space-y-4">
-            <h2 className="text-[20px] font-bold">
-              {lang === 'en' ? 'Results & Outcomes' : 'النتائج والمخرجات'}
-            </h2>
-            <ul className="space-y-3 text-[14.5px] leading-[1.7] text-[var(--ye-muted)]">
-              {project.results[lang].map((res) => (
-                <li key={res} className="pb-3 border-b border-[var(--ye-border)]/70 last:border-b-0">
-                  {res}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+            {results.length > 0 && (
+              <div className="space-y-4">
+                <h2 className="text-[20px] font-bold">
+                  {lang === 'en' ? 'Results & Outcomes' : 'النتائج والمخرجات'}
+                </h2>
+                <ul className="space-y-3 text-[14.5px] leading-[1.7] text-[var(--ye-muted)]">
+                  {results.map((res, idx) => (
+                    <li key={`${idx}-${res}`} className="pb-3 border-b border-[var(--ye-border)]/70 last:border-b-0">
+                      {res}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Screenshots Gallery */}
         {project.gallery.length > 0 && (
@@ -331,13 +355,14 @@ export function ProjectDetailsPage({
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={lang === 'en' ? 'Project image preview' : 'معاينة صورة المشروع'}
           onClick={() => setLightboxImg(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
         >
           <button
             type="button"
             onClick={() => setLightboxImg(null)}
-            aria-label="Close lightbox"
+            aria-label={lang === 'en' ? 'Close lightbox' : 'إغلاق المعاينة'}
             className="absolute top-5 end-5 p-2 text-white hover:text-[#00D6C0] cursor-pointer"
           >
             <X className="w-6 h-6" />
@@ -350,6 +375,6 @@ export function ProjectDetailsPage({
           />
         </div>
       )}
-    </main>
+    </div>
   );
 }

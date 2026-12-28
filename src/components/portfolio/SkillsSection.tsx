@@ -55,7 +55,7 @@ export function SkillsSection({ lang }: SkillsSectionProps) {
   return (
     <section
       id="skills"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
     >
       <div className="max-w-[1280px] mx-auto">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-12">

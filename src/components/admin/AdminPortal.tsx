@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   Bell,
@@ -49,6 +49,25 @@ export function AdminPortal({
   const [section, setSection] = useState<AdminSection>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [notifOpen]);
 
   if (!signedIn) {
     return (
@@ -143,6 +162,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
+              aria-label={lang === 'en' ? 'Close sidebar' : 'إغلاق القائمة'}
               className="lg:hidden p-1 text-[var(--ye-muted)] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -217,8 +237,8 @@ export function AdminPortal({
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            {/* Language Switch */}
-            <div dir="ltr" className="hidden sm:flex items-center gap-1.5 text-[12px] font-semibold">
+            {/* Language Switch — visible across mobile & desktop */}
+            <div dir="ltr" className="flex items-center gap-1.5 text-[12px] font-semibold">
               <button
                 type="button"
                 onClick={() => onSelectLang('en')}
@@ -247,11 +267,12 @@ export function AdminPortal({
             </button>
 
             {/* Notifications Dropdown */}
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
                 aria-label="Notifications"
+                aria-expanded={notifOpen}
                 className="p-2 border border-[var(--ye-border)] hover:border-[var(--ye-accent)] transition-colors cursor-pointer"
               >
                 <Bell className="w-4 h-4" />

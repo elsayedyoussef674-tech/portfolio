@@ -3,6 +3,7 @@ import { Award, ExternalLink, X } from 'lucide-react';
 import { CertificateItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl } from '../../utils/validation';
 
 interface CertificationsSectionProps {
   lang: LangMode;
@@ -25,7 +26,7 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
   return (
     <section
       id="certificates"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-surface)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-surface)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
     >
       <div className="max-w-[1280px] mx-auto">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
@@ -57,6 +58,13 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
           </p>
         </div>
 
+        {certificates.length === 0 ? (
+          <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
+            {lang === 'en'
+              ? 'No certificates added yet. Add credentials from the Admin Dashboard.'
+              : 'لا توجد شهادات مضافة حالياً. يمكنك إضافتها من لوحة التحكم.'}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {certificates.map((cert) => (
             <button
@@ -85,14 +93,22 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
                   {cert.name[lang]}
                 </h3>
 
-                <div className="flex items-center gap-2 text-[12px] text-[var(--ye-muted)]">
-                  <Award className="w-3.5 h-3.5 text-[var(--ye-accent)] shrink-0" />
-                  <span className="truncate font-mono">{cert.credentialId || '—'}</span>
+                <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--ye-muted)]">
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Award className="w-3.5 h-3.5 text-[var(--ye-accent)] shrink-0" />
+                    <span className="truncate font-mono">{cert.credentialId || '—'}</span>
+                  </span>
+                  {cert.isSample && (
+                    <span className="text-[11px] text-[var(--ye-muted)] shrink-0">
+                      {lang === 'en' ? 'Sample' : 'نموذجي'}
+                    </span>
+                  )}
                 </div>
               </div>
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {/* Certificate Detail Modal */}
@@ -100,6 +116,7 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={activeCert.name[lang]}
           onClick={() => setActiveCert(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
         >
@@ -149,11 +166,11 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
                   <span className="block text-[11px] uppercase tracking-wider text-[var(--ye-muted)]">
                     {lang === 'en' ? 'Verification' : 'التحقق'}
                   </span>
-                  {activeCert.verificationUrl ? (
+                  {isSafeHttpUrl(activeCert.verificationUrl) ? (
                     <a
                       href={activeCert.verificationUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-[var(--ye-accent)] hover:underline"
                     >
                       <span>{lang === 'en' ? 'Verify Credential' : 'تحقق من الشهادة'}</span>

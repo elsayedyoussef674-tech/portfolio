@@ -14,7 +14,7 @@ export function EducationSection({ lang }: EducationSectionProps) {
   return (
     <section
       id="education"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
     >
       <div className="max-w-[1280px] mx-auto">
         <div className="space-y-3 max-w-[620px] mb-14">
@@ -36,6 +36,13 @@ export function EducationSection({ lang }: EducationSectionProps) {
           </h2>
         </div>
 
+        {sorted.length === 0 ? (
+          <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
+            {lang === 'en'
+              ? 'No education records added yet. Add records from the Admin Dashboard.'
+              : 'لا توجد سجلات تعليمية حالياً. يمكنك إضافتها من لوحة التحكم.'}
+          </div>
+        ) : (
         <div className="divide-y divide-[var(--ye-border)] border-t border-[var(--ye-border)]">
           {sorted.map((item) => (
             <article
@@ -96,6 +103,7 @@ export function EducationSection({ lang }: EducationSectionProps) {
             </article>
           ))}
         </div>
+        )}
       </div>
     </section>
   );

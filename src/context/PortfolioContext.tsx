@@ -61,19 +61,99 @@ const DEFAULT_STATE: PortfolioStoreState = {
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
+function sanitizePersistedUrl(url: unknown, fallback: string): string {
+  if (typeof url !== 'string' || !url.trim()) return fallback;
+  // Object URLs created with URL.createObjectURL expire on page refresh
+  if (url.startsWith('blob:')) return fallback;
+  return url;
+}
+
+function mergeProfile(raw: unknown): ProfileData {
+  if (!raw || typeof raw !== 'object') return INITIAL_PROFILE;
+  const p = raw as Partial<ProfileData>;
+  return {
+    fullName: { ...INITIAL_PROFILE.fullName, ...p.fullName },
+    title: { ...INITIAL_PROFILE.title, ...p.title },
+    heroDescription: { ...INITIAL_PROFILE.heroDescription, ...p.heroDescription },
+    profileImage: sanitizePersistedUrl(p.profileImage, INITIAL_PROFILE.profileImage),
+    aboutHeadline: { ...INITIAL_PROFILE.aboutHeadline, ...p.aboutHeadline },
+    aboutIntro: { ...INITIAL_PROFILE.aboutIntro, ...p.aboutIntro },
+    academicBackground: { ...INITIAL_PROFILE.academicBackground, ...p.academicBackground },
+    interests: { ...INITIAL_PROFILE.interests, ...p.interests },
+    careerGoals: { ...INITIAL_PROFILE.careerGoals, ...p.careerGoals },
+    approach: { ...INITIAL_PROFILE.approach, ...p.approach },
+    email: typeof p.email === 'string' && p.email.trim() ? p.email : INITIAL_PROFILE.email,
+    location: { ...INITIAL_PROFILE.location, ...p.location },
+    githubUrl: typeof p.githubUrl === 'string' ? p.githubUrl : INITIAL_PROFILE.githubUrl,
+    linkedinUrl: typeof p.linkedinUrl === 'string' ? p.linkedinUrl : INITIAL_PROFILE.linkedinUrl,
+  };
+}
+
+function mergeSettings(raw: unknown): SiteSettings {
+  if (!raw || typeof raw !== 'object') return INITIAL_SETTINGS;
+  const s = raw as Partial<SiteSettings>;
+  return {
+    ...INITIAL_SETTINGS,
+    ...s,
+    defaultLanguage: s.defaultLanguage === 'ar' ? 'ar' : 'en',
+    defaultTheme: s.defaultTheme === 'light' ? 'light' : 'dark',
+  };
+}
+
 function loadState(): PortfolioStoreState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<PortfolioStoreState>;
+
+    const projects = Array.isArray(parsed.projects)
+      ? parsed.projects
+          .filter((p): p is ProjectItem => Boolean(p && typeof p === 'object' && p.id && p.title))
+          .map((p) => ({
+            ...p,
+            image: sanitizePersistedUrl(
+              p.image,
+              '/src/assets/images/project_churn_analytics_1798471096189.jpg'
+            ),
+            gallery: Array.isArray(p.gallery)
+              ? p.gallery.filter((g) => typeof g === 'string' && g.trim() && !g.startsWith('blob:'))
+              : [],
+            technologies: Array.isArray(p.technologies) ? p.technologies : [],
+          }))
+      : INITIAL_PROJECTS;
+
+    const certificates = Array.isArray(parsed.certificates)
+      ? parsed.certificates
+          .filter((c): c is CertificateItem => Boolean(c && typeof c === 'object' && c.id && c.name))
+          .map((c) => ({
+            ...c,
+            image: sanitizePersistedUrl(
+              c.image,
+              '/src/assets/images/project_churn_analytics_1798471096189.jpg'
+            ),
+          }))
+      : INITIAL_CERTIFICATES;
+
+    // Filter out expired blob: media entries so broken tiles never survive page reload
+    const media = Array.isArray(parsed.media)
+      ? parsed.media.filter(
+          (m): m is MediaAsset =>
+            Boolean(m && typeof m === 'object' && m.id && typeof m.url === 'string' && !m.url.startsWith('blob:'))
+        )
+      : INITIAL_MEDIA;
+
     return {
-      profile: parsed.profile ?? INITIAL_PROFILE,
-      projects: Array.isArray(parsed.projects) ? parsed.projects : INITIAL_PROJECTS,
-      skills: Array.isArray(parsed.skills) ? parsed.skills : INITIAL_SKILLS,
-      certificates: Array.isArray(parsed.certificates) ? parsed.certificates : INITIAL_CERTIFICATES,
-      education: Array.isArray(parsed.education) ? parsed.education : INITIAL_EDUCATION,
-      media: Array.isArray(parsed.media) ? parsed.media : INITIAL_MEDIA,
-      settings: parsed.settings ?? INITIAL_SETTINGS,
+      profile: mergeProfile(parsed.profile),
+      projects,
+      skills: Array.isArray(parsed.skills)
+        ? parsed.skills.filter((k): k is SkillItem => Boolean(k && typeof k === 'object' && k.id && k.name))
+        : INITIAL_SKILLS,
+      certificates,
+      education: Array.isArray(parsed.education)
+        ? parsed.education.filter((e): e is EducationItem => Boolean(e && typeof e === 'object' && e.id && e.institution))
+        : INITIAL_EDUCATION,
+      media,
+      settings: mergeSettings(parsed.settings),
       activity: Array.isArray(parsed.activity) ? parsed.activity : INITIAL_ACTIVITY,
     };
   } catch {
@@ -99,10 +179,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     target: string
   ): ActivityEntry[] => [
     {
-      id: `act-${Date.now()}`,
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       action: { en, ar },
       target,
-      time: 'Just now',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
     ...current.slice(0, 7),
   ];
@@ -147,10 +227,20 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     toggleProjectFeatured: (id) =>
-      setState((s) => ({
-        ...s,
-        projects: s.projects.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p)),
-      })),
+      setState((s) => {
+        const found = s.projects.find((p) => p.id === id);
+        if (!found) return s;
+        return {
+          ...s,
+          projects: s.projects.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p)),
+          activity: pushActivity(
+            s.activity,
+            found.featured ? 'Unfeatured project' : 'Featured project',
+            found.featured ? 'إلغاء تمييز مشروع' : 'تمييز مشروع',
+            found.title.en
+          ),
+        };
+      }),
     upsertSkill: (skill) =>
       setState((s) => {
         const exists = s.skills.some((k) => k.id === skill.id);
@@ -169,10 +259,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     deleteSkill: (id) =>
-      setState((s) => ({
-        ...s,
-        skills: s.skills.filter((k) => k.id !== id),
-      })),
+      setState((s) => {
+        const found = s.skills.find((k) => k.id === id);
+        return {
+          ...s,
+          skills: s.skills.filter((k) => k.id !== id),
+          activity: pushActivity(
+            s.activity,
+            'Deleted skill',
+            'تم حذف مهارة',
+            found?.name ?? id
+          ),
+        };
+      }),
     upsertCertificate: (cert) =>
       setState((s) => {
         const exists = s.certificates.some((c) => c.id === cert.id);
@@ -191,10 +290,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     deleteCertificate: (id) =>
-      setState((s) => ({
-        ...s,
-        certificates: s.certificates.filter((c) => c.id !== id),
-      })),
+      setState((s) => {
+        const found = s.certificates.find((c) => c.id === id);
+        return {
+          ...s,
+          certificates: s.certificates.filter((c) => c.id !== id),
+          activity: pushActivity(
+            s.activity,
+            'Deleted certificate',
+            'تم حذف شهادة',
+            found?.name.en ?? id
+          ),
+        };
+      }),
     upsertEducation: (edu) =>
       setState((s) => {
         const exists = s.education.some((e) => e.id === edu.id);
@@ -213,10 +321,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         };
       }),
     deleteEducation: (id) =>
-      setState((s) => ({
-        ...s,
-        education: s.education.filter((e) => e.id !== id),
-      })),
+      setState((s) => {
+        const found = s.education.find((e) => e.id === id);
+        return {
+          ...s,
+          education: s.education.filter((e) => e.id !== id),
+          activity: pushActivity(
+            s.activity,
+            'Deleted education entry',
+            'تم حذف سجل تعليم',
+            found?.institution.en ?? id
+          ),
+        };
+      }),
     addMedia: (asset) =>
       setState((s) => ({
         ...s,
@@ -224,10 +341,22 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Uploaded media asset', 'تم رفع ملف وسائط', asset.name),
       })),
     deleteMedia: (id) =>
-      setState((s) => ({
-        ...s,
-        media: s.media.filter((m) => m.id !== id),
-      })),
+      setState((s) => {
+        const found = s.media.find((m) => m.id === id);
+        if (found?.url.startsWith('blob:')) {
+          URL.revokeObjectURL(found.url);
+        }
+        return {
+          ...s,
+          media: s.media.filter((m) => m.id !== id),
+          activity: pushActivity(
+            s.activity,
+            'Deleted media asset',
+            'تم حذف ملف وسائط',
+            found?.name ?? id
+          ),
+        };
+      }),
     updateSettings: (next) =>
       setState((s) => ({
         ...s,
@@ -235,7 +364,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Saved site settings', 'تم حفظ إعدادات الموقع', next.siteTitle),
       })),
     resetAllSampleData: () => {
-      localStorage.removeItem(STORAGE_KEY);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore restricted storage errors
+      }
       setState(DEFAULT_STATE);
     },
   };

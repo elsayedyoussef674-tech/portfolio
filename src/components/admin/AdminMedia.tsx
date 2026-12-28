@@ -3,14 +3,7 @@ import { AlertCircle, Search, Trash2, Upload } from 'lucide-react';
 import { MediaAsset } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
-
-const MAX_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
-function formatSize(bytes: number) {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  return `${Math.round(bytes / 1024)} KB`;
-}
+import { formatBytes, validateImageFile } from '../../utils/validation';
 
 interface AdminMediaProps {
   lang: LangMode;
@@ -36,20 +29,9 @@ export function AdminMedia({ lang }: AdminMediaProps) {
     e.target.value = '';
     if (!file) return;
     setError('');
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setError(
-        lang === 'en'
-          ? `Unsupported file type (${file.type || 'unknown'}). Allowed: JPG, PNG, WebP.`
-          : `نوع ملف غير مدعوم (${file.type || 'غير معروف'}). الصيغ المسموحة: JPG وPNG وWebP.`
-      );
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError(
-        lang === 'en'
-          ? `File exceeds maximum size of 5 MB (${formatSize(file.size)}).`
-          : `حجم الملف يتجاوز الحد الأقصى 5 ميجابايت (${formatSize(file.size)}).`
-      );
+    const err = validateImageFile(file, lang);
+    if (err) {
+      setError(err);
       return;
     }
     addMedia({
@@ -72,8 +54,8 @@ export function AdminMedia({ lang }: AdminMediaProps) {
           </h1>
           <p className="text-[13.5px] text-[var(--ye-muted)]">
             {lang === 'en'
-              ? 'JPG, PNG, and WebP up to 5 MB. Validation states shown below.'
-              : 'صيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت مع حالات التحقق البصري.'}
+              ? 'JPG, PNG, and WebP up to 5 MB. Uploaded files preview for the current session only until backend storage is connected.'
+              : 'صيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت. الملفات المرفوعة للعرض في الجلسة الحالية فقط لحين ربط التخزين الخلفي.'}
           </p>
         </div>
 
@@ -86,12 +68,20 @@ export function AdminMedia({ lang }: AdminMediaProps) {
         >
           <Upload className="w-4 h-4" />
           <span>{lang === 'en' ? 'Upload Image' : 'رفع صورة'}</span>
-          <input type="file" className="hidden" onChange={handleUpload} />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handleUpload}
+          />
         </label>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10"
+        >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -121,6 +111,25 @@ export function AdminMedia({ lang }: AdminMediaProps) {
         </select>
       </div>
 
+      {filtered.length === 0 ? (
+        <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)] space-y-2">
+          <p className="text-[15px] font-semibold text-[var(--ye-text)]">
+            {lang === 'en' ? 'No media assets found.' : 'لم يتم العثور على ملفات وسائط.'}
+          </p>
+          {(query || folder !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setFolder('all');
+              }}
+              className="text-[13px] text-[var(--ye-accent)] hover:underline cursor-pointer"
+            >
+              {lang === 'en' ? 'Reset filters' : 'إعادة ضبط البحث'}
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {filtered.map((asset) => (
           <div
@@ -138,13 +147,13 @@ export function AdminMedia({ lang }: AdminMediaProps) {
               <div className="min-w-0 space-y-1">
                 <div className="text-[13.5px] font-semibold truncate">{asset.name}</div>
                 <div className="text-[11.5px] text-[var(--ye-muted)] tabular-nums">
-                  {asset.type.replace('image/', '').toUpperCase()} · {formatSize(asset.sizeBytes)}
+                  {asset.type.replace('image/', '').toUpperCase()} · {formatBytes(asset.sizeBytes)}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => deleteMedia(asset.id)}
-                aria-label="Delete asset"
+                aria-label={lang === 'en' ? `Delete ${asset.name}` : `حذف ${asset.name}`}
                 className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -153,6 +162,7 @@ export function AdminMedia({ lang }: AdminMediaProps) {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

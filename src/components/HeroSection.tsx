@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, ArrowDown, Github, Linkedin, Mail } from 'lucide-react';
 import {
-  CONTACT_EMAIL,
   LangMode,
   PORTRAIT_SRC,
   ROBOT_PORTRAIT_SRC,
   SITE_COPY,
   ThemeMode,
 } from '../data/siteContent';
+import { usePortfolio } from '../context/PortfolioContext';
+import { isSafeHttpUrl } from '../utils/validation';
 import { MagneticButton } from './MagneticButton';
 
 interface HeroSectionProps {
@@ -16,6 +17,7 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ theme, lang }: HeroSectionProps) {
+  const { profile } = usePortfolio();
   const copy = SITE_COPY[lang];
   const isRtl = lang === 'ar';
   const isDark = theme === 'dark';
@@ -34,21 +36,37 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
     if (prefersReduced) return;
 
     let rafId = 0;
+    let lastHover = false;
     const tick = () => {
       const t = targetRef.current;
       const c = currentRef.current;
-      c.nx += (t.nx - c.nx) * 0.08;
-      c.ny += (t.ny - c.ny) * 0.08;
-      c.lx += (t.lx - c.lx) * 0.16;
-      c.ly += (t.ly - c.ly) * 0.16;
+      const dnx = t.nx - c.nx;
+      const dny = t.ny - c.ny;
+      const dlx = t.lx - c.lx;
+      const dly = t.ly - c.ly;
 
-      setMotion({
-        nx: c.nx,
-        ny: c.ny,
-        lx: c.lx,
-        ly: c.ly,
-        hovering: t.hovering,
-      });
+      const moving =
+        Math.abs(dnx) > 0.0006 ||
+        Math.abs(dny) > 0.0006 ||
+        Math.abs(dlx) > 0.02 ||
+        Math.abs(dly) > 0.02 ||
+        lastHover !== t.hovering;
+
+      if (moving) {
+        c.nx += dnx * 0.08;
+        c.ny += dny * 0.08;
+        c.lx += dlx * 0.16;
+        c.ly += dly * 0.16;
+        lastHover = t.hovering;
+
+        setMotion({
+          nx: c.nx,
+          ny: c.ny,
+          lx: c.lx,
+          ly: c.ly,
+          hovering: t.hovering,
+        });
+      }
       rafId = requestAnimationFrame(tick);
     };
 
@@ -126,10 +144,7 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
       }}
     >
       {/* FULL-BLEED UNIFIED PORTRAIT SCENE — Seamless part of the page in BOTH Dark and Light modes */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 z-0 overflow-hidden select-none"
-      >
+      <div className="absolute inset-0 z-0 overflow-hidden select-none">
         {/* Continuous atmospheric halo bridging the portrait directly into the page canvas */}
         <div
           className="absolute inset-0 transition-colors duration-300"
@@ -170,6 +185,7 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
 
           {/* Interactive Pixel-Aligned Robot Reveal Layer (image_a68e7a83.png) */}
           <div
+            aria-hidden="true"
             className="absolute inset-0 pointer-events-none transition-opacity duration-200"
             style={{
               maskImage: `radial-gradient(circle ${motion.hovering ? 140 : 100}px at ${motion.lx}% ${motion.ly}%, #000 0%, #000 56%, rgba(0,0,0,0.6) 74%, transparent 100%)`,
@@ -349,24 +365,30 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
             className="animate-fade-up mt-7 flex items-center gap-3"
             style={{ animationDelay: '0.56s' }}
           >
+            {isSafeHttpUrl(profile.githubUrl) && (
+              <MagneticButton
+                href={profile.githubUrl}
+                external
+                ariaLabel="GitHub"
+                strength={0.3}
+                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+              >
+                <Github className="w-4 h-4" strokeWidth={1.75} />
+              </MagneticButton>
+            )}
+            {isSafeHttpUrl(profile.linkedinUrl) && (
+              <MagneticButton
+                href={profile.linkedinUrl}
+                external
+                ariaLabel="LinkedIn"
+                strength={0.3}
+                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+              >
+                <Linkedin className="w-4 h-4" strokeWidth={1.75} />
+              </MagneticButton>
+            )}
             <MagneticButton
-              href="https://github.com"
-              ariaLabel="GitHub"
-              strength={0.3}
-              className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
-            >
-              <Github className="w-4 h-4" strokeWidth={1.75} />
-            </MagneticButton>
-            <MagneticButton
-              href="https://linkedin.com"
-              ariaLabel="LinkedIn"
-              strength={0.3}
-              className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
-            >
-              <Linkedin className="w-4 h-4" strokeWidth={1.75} />
-            </MagneticButton>
-            <MagneticButton
-              href={`mailto:${CONTACT_EMAIL}`}
+              href={`mailto:${profile.email}`}
               ariaLabel="Email Youssef Elsayed"
               strength={0.3}
               className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"

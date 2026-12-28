@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Upload } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl, isValidEmail, validateImageFile } from '../../utils/validation';
 
 interface AdminProfileProps {
   lang: LangMode;
@@ -11,22 +12,72 @@ export function AdminProfile({ lang }: AdminProfileProps) {
   const { profile, updateProfile } = usePortfolio();
   const [draft, setDraft] = useState(profile);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setDraft(profile);
+  }, [profile]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile(draft);
+    setError('');
+    if (!draft.fullName.en.trim()) {
+      setError(lang === 'en' ? 'Full name (EN) is required.' : 'الاسم الكامل بالإنجليزية مطلوب.');
+      return;
+    }
+    if (!isValidEmail(draft.email)) {
+      setError(lang === 'en' ? 'Please enter a valid email address.' : 'يرجى إدخال بريد إلكتروني صحيح.');
+      return;
+    }
+    if (draft.githubUrl.trim() && !isSafeHttpUrl(draft.githubUrl)) {
+      setError(
+        lang === 'en'
+          ? 'GitHub URL must start with https:// or http://'
+          : 'يجب أن يبدأ رابط GitHub بـ https:// أو http://'
+      );
+      return;
+    }
+    if (draft.linkedinUrl.trim() && !isSafeHttpUrl(draft.linkedinUrl)) {
+      setError(
+        lang === 'en'
+          ? 'LinkedIn URL must start with https:// or http://'
+          : 'يجب أن يبدأ رابط LinkedIn بـ https:// أو http://'
+      );
+      return;
+    }
+    updateProfile({
+      ...draft,
+      email: draft.email.trim(),
+      githubUrl: draft.githubUrl.trim(),
+      linkedinUrl: draft.linkedinUrl.trim(),
+    });
     setSaved(true);
-    window.setTimeout(() => setSaved(false), 2600);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setSaved(false), 2600);
   };
 
   const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
+    e.target.value = '';
+    if (!file) return;
+    const err = validateImageFile(file, lang);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError('');
     setDraft({ ...draft, profileImage: URL.createObjectURL(file) });
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-[960px]">
+    <form onSubmit={handleSave} className="space-y-8 max-w-[960px]" noValidate>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">
@@ -51,6 +102,12 @@ export function AdminProfile({ lang }: AdminProfileProps) {
         </button>
       </div>
 
+      {error && (
+        <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+          {error}
+        </div>
+      )}
+
       {saved && (
         <div className="flex items-center gap-2 px-4 py-3 text-[13px] border border-[var(--ye-accent)]/50 bg-[var(--ye-accent)]/10 text-[var(--ye-accent)]">
           <CheckCircle2 className="w-4 h-4" />
@@ -73,11 +130,23 @@ export function AdminProfile({ lang }: AdminProfileProps) {
             alt="Profile preview"
             className="w-20 h-24 object-cover object-[50%_18%] bg-[#061014] border border-[var(--ye-border)]"
           />
-          <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
-            <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
-            <span>{lang === 'en' ? 'Replace About Portrait' : 'تغيير صورة قسم عنّي'}</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
-          </label>
+          <div className="space-y-1.5">
+            <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
+              <Upload className="w-4 h-4 text-[var(--ye-accent)]" />
+              <span>{lang === 'en' ? 'Replace About Portrait' : 'تغيير صورة قسم عنّي'}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handlePhoto}
+              />
+            </label>
+            <p className="text-[11px] text-[var(--ye-muted)]">
+              {lang === 'en'
+                ? 'JPG/PNG/WebP up to 5 MB (preview applies for current session).'
+                : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت (معاينة للجلسة الحالية فقط).'}
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -211,6 +280,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
             <label className="text-[12px] text-[var(--ye-muted)]">Email</label>
             <input
               type="email"
+              dir="ltr"
               value={draft.email}
               onChange={(e) => setDraft({ ...draft, email: e.target.value })}
               className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
@@ -220,6 +290,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
             <label className="text-[12px] text-[var(--ye-muted)]">GitHub URL</label>
             <input
               type="url"
+              dir="ltr"
               value={draft.githubUrl}
               onChange={(e) => setDraft({ ...draft, githubUrl: e.target.value })}
               className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
@@ -231,6 +302,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
             </label>
             <input
               type="url"
+              dir="ltr"
               value={draft.linkedinUrl}
               onChange={(e) => setDraft({ ...draft, linkedinUrl: e.target.value })}
               placeholder="https://linkedin.com/in/..."

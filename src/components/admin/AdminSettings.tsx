@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { LangMode, ThemeMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
@@ -11,16 +11,44 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
   const { settings, updateSettings, resetAllSampleData } = usePortfolio();
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const [resetNotice, setResetNotice] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const flashSaved = (isReset = false) => {
+    setResetNotice(isReset);
+    setSaved(true);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setSaved(false), 2600);
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(draft);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2500);
+    setError('');
+    if (!draft.siteTitle.trim()) {
+      setError(lang === 'en' ? 'Site title is required.' : 'عنوان الموقع مطلوب.');
+      return;
+    }
+    updateSettings({
+      ...draft,
+      siteTitle: draft.siteTitle.trim(),
+      siteTagline: draft.siteTagline.trim(),
+    });
+    flashSaved(false);
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-[820px]">
+    <form onSubmit={handleSave} className="space-y-8 max-w-[820px]" noValidate>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-bold tracking-tight">
@@ -45,10 +73,24 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
         </button>
       </div>
 
+      {error && (
+        <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+          {error}
+        </div>
+      )}
+
       {saved && (
         <div className="flex items-center gap-2 px-4 py-3 text-[13px] border border-[var(--ye-accent)]/50 bg-[var(--ye-accent)]/10 text-[var(--ye-accent)]">
           <CheckCircle2 className="w-4 h-4" />
-          <span>{lang === 'en' ? 'Settings saved.' : 'تم حفظ الإعدادات.'}</span>
+          <span>
+            {resetNotice
+              ? lang === 'en'
+                ? 'All sample data restored to defaults.'
+                : 'تمت استعادة البيانات النموذجية الافتراضية.'
+              : lang === 'en'
+                ? 'Settings saved.'
+                : 'تم حفظ الإعدادات.'}
+          </span>
         </div>
       )}
 
@@ -143,8 +185,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
           type="button"
           onClick={() => {
             resetAllSampleData();
-            setSaved(true);
-            window.setTimeout(() => setSaved(false), 2500);
+            flashSaved(true);
           }}
           className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
         >

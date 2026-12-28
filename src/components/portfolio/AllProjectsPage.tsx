@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, Search } from
 import { CATEGORY_LABELS, PROJECT_CATEGORIES, ProjectCategory } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl } from '../../utils/validation';
 
 interface AllProjectsPageProps {
   lang: LangMode;
@@ -35,6 +36,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
         p.title.en.toLowerCase().includes(q) ||
         p.title.ar.toLowerCase().includes(q) ||
         p.shortDescription.en.toLowerCase().includes(q) ||
+        p.shortDescription.ar.toLowerCase().includes(q) ||
         p.technologies.some((t) => t.toLowerCase().includes(q))
       );
     });
@@ -43,7 +45,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
   const shown = filtered.slice(0, visibleCount);
 
   return (
-    <main className="min-h-screen pt-[112px] pb-24 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300">
+    <div className="min-h-screen pt-[112px] pb-24 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300">
       <div className="max-w-[1280px] mx-auto">
         <button
           type="button"
@@ -83,7 +85,11 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setVisibleCount(4);
+              }}
+              aria-label={lang === 'en' ? 'Search projects by title or technology' : 'ابحث في المشاريع بالاسم أو التقنية'}
               placeholder={lang === 'en' ? 'Search title or technology...' : 'ابحث بالاسم أو التقنية...'}
               className="w-full ps-10 pe-4 py-3 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px] transition-colors"
             />
@@ -95,7 +101,10 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setCategory('ALL')}
+              onClick={() => {
+                setCategory('ALL');
+                setVisibleCount(4);
+              }}
               className={`px-4 py-2 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 category === 'ALL'
                   ? 'bg-[var(--ye-accent)] text-[var(--ye-accent-ink)]'
@@ -108,7 +117,10 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
               <button
                 key={cat}
                 type="button"
-                onClick={() => setCategory(cat)}
+                onClick={() => {
+                  setCategory(cat);
+                  setVisibleCount(4);
+                }}
                 className={`px-4 py-2 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   category === cat
                     ? 'bg-[var(--ye-accent)] text-[var(--ye-accent-ink)]'
@@ -204,7 +216,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-5 pt-2">
+                  <div className="flex flex-wrap items-center gap-5 pt-2">
                     <button
                       type="button"
                       onClick={() => onViewProject(project.id)}
@@ -214,15 +226,27 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                       <CornerArrow className="w-4 h-4 text-[var(--ye-accent)]" />
                     </button>
 
-                    {project.githubUrl && (
+                    {isSafeHttpUrl(project.githubUrl) && (
                       <a
                         href={project.githubUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-[13px] text-[var(--ye-muted)] hover:text-[var(--ye-text)] transition-colors"
                       >
                         <Github className="w-3.5 h-3.5" />
                         <span>GitHub</span>
+                      </a>
+                    )}
+
+                    {isSafeHttpUrl(project.liveDemoUrl) && (
+                      <a
+                        href={project.liveDemoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[13px] text-[var(--ye-muted)] hover:text-[var(--ye-accent)] transition-colors"
+                      >
+                        <span>{lang === 'en' ? 'Live Demo' : 'معاينة'}</span>
+                        <CornerArrow className="w-3.5 h-3.5" />
                       </a>
                     )}
                   </div>
@@ -245,6 +269,6 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

@@ -34,13 +34,13 @@ export function ManifestoAndAbout({ theme, lang }: ManifestoAndAboutProps) {
     },
   ];
 
-  const accentColor = isDark ? '#008f7e' : '#00D6C0';
+  const accentColor = isDark ? '#007668' : '#00D6C0';
   const dividerColor = isDark ? 'rgba(6,16,20,0.14)' : 'rgba(255,255,255,0.14)';
 
   return (
     <section
       id="about"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 transition-colors duration-300"
       style={{
         backgroundColor: 'var(--ye-surface-alt)',
         color: 'var(--ye-text-alt)',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -33,6 +33,15 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
   const { skills, upsertSkill, deleteSkill } = usePortfolio();
   const [editing, setEditing] = useState<SkillItem | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +124,7 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
+                          aria-label={lang === 'en' ? `Edit ${skill.name}` : `تعديل ${skill.name}`}
                           onClick={() => {
                             setEditing(skill);
                             setError('');
@@ -125,6 +135,7 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
                         </button>
                         <button
                           type="button"
+                          aria-label={lang === 'en' ? `Delete ${skill.name}` : `حذف ${skill.name}`}
                           onClick={() => deleteSkill(skill.id)}
                           className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                         >
@@ -162,7 +173,12 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
                     ? 'Add Skill'
                     : 'إضافة مهارة'}
               </h2>
-              <button type="button" onClick={() => setEditing(null)} className="cursor-pointer">
+              <button
+                type="button"
+                aria-label={lang === 'en' ? 'Close modal' : 'إغلاق'}
+                onClick={() => setEditing(null)}
+                className="cursor-pointer"
+              >
                 <X className="w-5 h-5 text-[var(--ye-muted)]" />
               </button>
             </div>

@@ -7,6 +7,7 @@ interface MagneticButtonProps {
   className?: string;
   strength?: number;
   ariaLabel?: string;
+  external?: boolean;
 }
 
 export function MagneticButton({
@@ -16,6 +17,7 @@ export function MagneticButton({
   className = '',
   strength = 0.22,
   ariaLabel,
+  external = false,
 }: MagneticButtonProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -47,6 +49,8 @@ export function MagneticButton({
         <a
           href={href}
           aria-label={ariaLabel}
+          target={external ? '_blank' : undefined}
+          rel={external ? 'noopener noreferrer' : undefined}
           style={style}
           className={`inline-flex items-center justify-center ${className}`}
         >

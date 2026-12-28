@@ -2,6 +2,7 @@ import { ArrowUpRight, ArrowUpLeft, ArrowRight, ArrowLeft, Github } from 'lucide
 import { CATEGORY_LABELS, ProjectItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl } from '../../utils/validation';
 import { MagneticButton } from '../MagneticButton';
 
 interface FeaturedProjectsSectionProps {
@@ -43,7 +44,7 @@ export function FeaturedProjectsSection({
   return (
     <section
       id="projects"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-surface)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-surface)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
     >
       <div className="max-w-[1280px] mx-auto">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-14">
@@ -145,11 +146,11 @@ export function FeaturedProjectsSection({
                       <ArrowCorner className="w-4 h-4" strokeWidth={2} />
                     </button>
 
-                    {lead.githubUrl && (
+                    {isSafeHttpUrl(lead.githubUrl) && (
                       <a
                         href={lead.githubUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[13px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] transition-colors whitespace-nowrap"
                       >
                         <Github className="w-4 h-4" strokeWidth={1.75} />
@@ -157,11 +158,11 @@ export function FeaturedProjectsSection({
                       </a>
                     )}
 
-                    {lead.liveDemoUrl && (
+                    {isSafeHttpUrl(lead.liveDemoUrl) && (
                       <a
                         href={lead.liveDemoUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-[13px] font-medium underline underline-offset-4 hover:text-[var(--ye-accent)] transition-colors"
                       >
                         <span>{lang === 'en' ? 'Live Demo' : 'معاينة مباشرة'}</span>
@@ -224,7 +225,7 @@ export function FeaturedProjectsSection({
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-5 pt-2">
+                      <div className="flex flex-wrap items-center gap-5 pt-2">
                         <button
                           type="button"
                           onClick={() => onViewProject(project.id)}
@@ -234,15 +235,27 @@ export function FeaturedProjectsSection({
                           <ArrowCorner className="w-4 h-4 text-[var(--ye-accent)]" strokeWidth={2} />
                         </button>
 
-                        {project.githubUrl && (
+                        {isSafeHttpUrl(project.githubUrl) && (
                           <a
                             href={project.githubUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ye-muted)] hover:text-[var(--ye-text)] transition-colors"
                           >
                             <Github className="w-3.5 h-3.5" strokeWidth={1.75} />
                             <span>GitHub</span>
+                          </a>
+                        )}
+
+                        {isSafeHttpUrl(project.liveDemoUrl) && (
+                          <a
+                            href={project.liveDemoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--ye-muted)] hover:text-[var(--ye-accent)] transition-colors"
+                          >
+                            <span>{lang === 'en' ? 'Live Demo' : 'معاينة'}</span>
+                            <ArrowCorner className="w-3.5 h-3.5" />
                           </a>
                         )}
                       </div>

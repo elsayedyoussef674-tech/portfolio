@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Github, Linkedin, Mail, MapPin, Send, ShieldCheck } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isSafeHttpUrl, isValidEmail } from '../../utils/validation';
 
 interface ContactSectionProps {
   lang: LangMode;
@@ -15,13 +16,20 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const validate = () => {
     const next: Record<string, string> = {};
     if (!form.name.trim()) {
       next.name = lang === 'en' ? 'Please enter your name.' : 'يرجى إدخال اسمك.';
     }
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    if (!form.email.trim() || !isValidEmail(form.email)) {
       next.email =
         lang === 'en' ? 'Please enter a valid email address.' : 'يرجى إدخال بريد إلكتروني صحيح.';
     }
@@ -39,7 +47,8 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
     e.preventDefault();
     if (!validate()) return;
     setStatus('sending');
-    window.setTimeout(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
       setStatus('sent');
       setForm({ name: '', email: '', subject: '', message: '' });
     }, 650);
@@ -48,7 +57,7 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
   return (
     <footer
       id="contact"
-      className="py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
+      className="scroll-mt-[72px] py-24 sm:py-32 px-6 sm:px-10 lg:px-16 bg-[var(--ye-bg)] text-[var(--ye-text)] border-t border-[var(--ye-border)] transition-colors duration-300"
     >
       <div className="max-w-[1280px] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 items-start">
@@ -92,12 +101,12 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                 <span>{profile.location[lang]}</span>
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
-                {profile.githubUrl && (
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                {isSafeHttpUrl(profile.githubUrl) && (
                   <a
                     href={profile.githubUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors"
                   >
                     <Github className="w-4 h-4" />
@@ -105,11 +114,11 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                   </a>
                 )}
 
-                {profile.linkedinUrl ? (
+                {isSafeHttpUrl(profile.linkedinUrl) ? (
                   <a
                     href={profile.linkedinUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors"
                   >
                     <Linkedin className="w-4 h-4" />
@@ -157,11 +166,17 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                       id="cf-name"
                       type="text"
                       value={form.name}
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? 'cf-name-err' : undefined}
                       onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                       placeholder={lang === 'en' ? 'Your name' : 'اسمك'}
                       className="w-full px-4 py-3 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[14px] transition-colors"
                     />
-                    {errors.name && <p className="text-[12px] text-rose-500">{errors.name}</p>}
+                    {errors.name && (
+                      <p id="cf-name-err" role="alert" className="text-[12px] text-rose-500">
+                        {errors.name}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -171,12 +186,19 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                     <input
                       id="cf-email"
                       type="email"
+                      dir="ltr"
                       value={form.email}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? 'cf-email-err' : undefined}
                       onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                       placeholder="name@example.com"
                       className="w-full px-4 py-3 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[14px] transition-colors"
                     />
-                    {errors.email && <p className="text-[12px] text-rose-500">{errors.email}</p>}
+                    {errors.email && (
+                      <p id="cf-email-err" role="alert" className="text-[12px] text-rose-500">
+                        {errors.email}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -206,6 +228,8 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                     id="cf-msg"
                     rows={5}
                     value={form.message}
+                    aria-invalid={Boolean(errors.message)}
+                    aria-describedby={errors.message ? 'cf-msg-err' : undefined}
                     onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
                     placeholder={
                       lang === 'en'
@@ -214,7 +238,11 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                     }
                     className="w-full px-4 py-3 bg-[var(--ye-bg)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[14px] transition-colors resize-none"
                   />
-                  {errors.message && <p className="text-[12px] text-rose-500">{errors.message}</p>}
+                  {errors.message && (
+                    <p id="cf-msg-err" role="alert" className="text-[12px] text-rose-500">
+                      {errors.message}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">

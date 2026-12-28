@@ -1,4 +1,4 @@
-import { ArrowUpRight, FolderPlus, Plus, Upload, UserPen } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, FolderPlus, Plus, Upload, UserPen } from 'lucide-react';
 import { CATEGORY_LABELS, PROJECT_CATEGORIES } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
@@ -29,6 +29,7 @@ const SAMPLE_MONTHLY_VISITS = [
 
 export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
   const { projects, skills, certificates, activity } = usePortfolio();
+  const CornerArrow = lang === 'ar' ? ArrowUpLeft : ArrowUpRight;
 
   const publishedCount = projects.filter((p) => p.status === 'published').length;
   const draftCount = projects.filter((p) => p.status === 'draft').length;
@@ -79,14 +80,12 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
         </button>
       </div>
 
-      {/* KPI Strip — Flat Hairline Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 border border-[var(--ye-border)] bg-[var(--ye-surface)] divide-y md:divide-y-0 divide-[var(--ye-border)]">
-        {kpis.map((item, idx) => (
+      {/* KPI Strip — Flat Hairline Grid (consistent dividers on all breakpoints) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 border border-[var(--ye-border)] bg-[var(--ye-border)] gap-px">
+        {kpis.map((item) => (
           <div
             key={item.label}
-            className={`p-5 space-y-1.5 ${
-              idx > 0 ? 'xl:border-s border-[var(--ye-border)]' : ''
-            }`}
+            className="p-5 space-y-1.5 bg-[var(--ye-surface)]"
           >
             <div className="text-[11.5px] font-medium text-[var(--ye-muted)] truncate">
               {item.label}
@@ -204,40 +203,46 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
               className="inline-flex items-center gap-1 text-[12px] text-[var(--ye-accent)] hover:underline cursor-pointer"
             >
               <span>{lang === 'en' ? 'View all' : 'عرض الكل'}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <CornerArrow className="w-3.5 h-3.5" />
             </button>
           </div>
           <div className="divide-y divide-[var(--ye-border)]">
-            {projects.slice(0, 4).map((p) => (
-              <div key={p.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <img
-                    src={p.image}
-                    alt={p.title[lang]}
-                    className="w-12 h-8 object-cover shrink-0 bg-[#061014]"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold truncate">{p.title[lang]}</div>
-                    <div className="text-[11.5px] text-[var(--ye-muted)] truncate">
-                      {CATEGORY_LABELS[p.category][lang]} · {p.year}
+            {projects.length === 0 ? (
+              <div className="px-6 py-10 text-center text-[13px] text-[var(--ye-muted)]">
+                {lang === 'en' ? 'No projects added yet.' : 'لا توجد مشاريع مضافة بعد.'}
+              </div>
+            ) : (
+              projects.slice(0, 4).map((p) => (
+                <div key={p.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <img
+                      src={p.image}
+                      alt={p.title[lang]}
+                      className="w-12 h-8 object-cover shrink-0 bg-[#061014]"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[13.5px] font-semibold truncate">{p.title[lang]}</div>
+                      <div className="text-[11.5px] text-[var(--ye-muted)] truncate">
+                        {CATEGORY_LABELS[p.category][lang]} · {p.year}
+                      </div>
                     </div>
                   </div>
+                  <span
+                    className={`text-[11px] font-semibold uppercase tracking-wide shrink-0 ${
+                      p.status === 'published' ? 'text-[var(--ye-accent)]' : 'text-[var(--ye-muted)]'
+                    }`}
+                  >
+                    {p.status === 'published'
+                      ? lang === 'en'
+                        ? 'Published'
+                        : 'منشور'
+                      : lang === 'en'
+                        ? 'Draft'
+                        : 'مسودة'}
+                  </span>
                 </div>
-                <span
-                  className={`text-[11px] font-semibold uppercase tracking-wide shrink-0 ${
-                    p.status === 'published' ? 'text-[var(--ye-accent)]' : 'text-[var(--ye-muted)]'
-                  }`}
-                >
-                  {p.status === 'published'
-                    ? lang === 'en'
-                      ? 'Published'
-                      : 'منشور'
-                    : lang === 'en'
-                      ? 'Draft'
-                      : 'مسودة'}
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -248,15 +253,21 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
             </h2>
           </div>
           <div className="divide-y divide-[var(--ye-border)]">
-            {activity.slice(0, 5).map((entry) => (
-              <div key={entry.id} className="px-6 py-3.5 flex items-start justify-between gap-4 text-[13px]">
-                <div className="min-w-0">
-                  <span className="font-medium text-[var(--ye-text)]">{entry.action[lang]}</span>
-                  <div className="text-[12px] text-[var(--ye-muted)] truncate">{entry.target}</div>
-                </div>
-                <span className="text-[11px] text-[var(--ye-muted)] shrink-0">{entry.time}</span>
+            {activity.length === 0 ? (
+              <div className="px-6 py-10 text-center text-[13px] text-[var(--ye-muted)]">
+                {lang === 'en' ? 'No recent activity recorded.' : 'لا يوجد نشاط حديث.'}
               </div>
-            ))}
+            ) : (
+              activity.slice(0, 5).map((entry) => (
+                <div key={entry.id} className="px-6 py-3.5 flex items-start justify-between gap-4 text-[13px]">
+                  <div className="min-w-0">
+                    <span className="font-medium text-[var(--ye-text)]">{entry.action[lang]}</span>
+                    <div className="text-[12px] text-[var(--ye-muted)] truncate">{entry.target}</div>
+                  </div>
+                  <span className="text-[11px] text-[var(--ye-muted)] shrink-0">{entry.time}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

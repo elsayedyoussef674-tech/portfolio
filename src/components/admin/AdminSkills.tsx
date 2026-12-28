@@ -33,6 +33,7 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
   const { skills, upsertSkill, deleteSkill } = usePortfolio();
   const [editing, setEditing] = useState<SkillItem | null>(null);
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!editing) return;
@@ -43,15 +44,22 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [editing]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.name.trim()) {
       setError(lang === 'en' ? 'Skill name is required.' : 'اسم المهارة مطلوب.');
       return;
     }
-    upsertSkill({ ...editing, name: editing.name.trim() });
-    setEditing(null);
-    setError('');
+    setIsSaving(true);
+    try {
+      await upsertSkill({ ...editing, name: editing.name.trim() });
+      setEditing(null);
+      setError('');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save skill.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -136,7 +144,14 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
                         <button
                           type="button"
                           aria-label={lang === 'en' ? `Delete ${skill.name}` : `حذف ${skill.name}`}
-                          onClick={() => deleteSkill(skill.id)}
+                          onClick={async () => {
+                            try {
+                              await deleteSkill(skill.id);
+                              setError('');
+                            } catch (deleteError) {
+                              setError(deleteError instanceof Error ? deleteError.message : 'Could not delete skill.');
+                            }
+                          }}
                           className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -263,6 +278,7 @@ export function AdminSkills({ lang }: AdminSkillsProps) {
               </button>
               <button
                 type="submit"
+                disabled={isSaving}
                 className="px-5 py-2 text-[13px] font-semibold cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ye-accent)',

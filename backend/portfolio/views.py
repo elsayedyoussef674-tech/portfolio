@@ -35,12 +35,18 @@ class IsAdminOrReadOnly(BasePermission):
         )
 
 
-class ProfileDetailView(generics.RetrieveAPIView):
+class ProfileDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_object(self):
-        return Profile.objects.first()
+        profile = Profile.objects.first()
+        if profile:
+            return profile
+        if self.request.method not in SAFE_METHODS:
+            return Profile.objects.create(full_name="")
+        from rest_framework.exceptions import NotFound
+        raise NotFound("Profile has not been configured yet.")
 
 
 class ProjectListView(generics.ListCreateAPIView):

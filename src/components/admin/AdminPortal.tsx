@@ -335,11 +335,11 @@ export function AdminPortal({
 
           <button
             type="button"
-            onClick={() => setSignedIn(false)}
+            onClick={handleSignOut}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ye-muted)] hover:text-rose-500 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'Sign Out (Preview)' : 'تسجيل الخروج'}</span>
+            <span>{lang === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
           </button>
         </div>
       </aside>

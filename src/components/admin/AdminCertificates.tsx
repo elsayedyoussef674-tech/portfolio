@@ -13,6 +13,8 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
   const { certificates, upsertCertificate, deleteCertificate } = usePortfolio();
   const [editing, setEditing] = useState<CertificateItem | null>(null);
   const [error, setError] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!editing) return;
@@ -32,11 +34,12 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
       setError(err);
       return;
     }
+    setImageFile(file);
     setEditing({ ...editing, image: URL.createObjectURL(file) });
     setError('');
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.name.en.trim() || !editing.organization.trim()) {
       setError(
@@ -54,18 +57,26 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
       );
       return;
     }
-    upsertCertificate({
-      ...editing,
-      organization: editing.organization.trim(),
-      credentialId: editing.credentialId.trim(),
-      verificationUrl: editing.verificationUrl.trim(),
-      name: {
-        en: editing.name.en.trim(),
-        ar: editing.name.ar.trim() || editing.name.en.trim(),
-      },
-    });
-    setEditing(null);
-    setError('');
+    setIsSaving(true);
+    try {
+      await upsertCertificate({
+        ...editing,
+        organization: editing.organization.trim(),
+        credentialId: editing.credentialId.trim(),
+        verificationUrl: editing.verificationUrl.trim(),
+        name: {
+          en: editing.name.en.trim(),
+          ar: editing.name.ar.trim() || editing.name.en.trim(),
+        },
+      }, imageFile);
+      setEditing(null);
+      setImageFile(null);
+      setError('');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save certificate.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -171,7 +182,10 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                 <button
                   type="button"
                   aria-label={lang === 'en' ? `Delete ${cert.name.en}` : `حذف ${cert.name.ar}`}
-                  onClick={() => deleteCertificate(cert.id)}
+                  onClick={async () => {
+                    try { await deleteCertificate(cert.id); setError(''); }
+                    catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : 'Could not delete certificate.'); }
+                  }}
                   className="p-1.5 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -240,8 +254,8 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                 </label>
                 <p className="text-[11px] text-[var(--ye-muted)]">
                   {lang === 'en'
-                    ? 'JPG/PNG/WebP up to 5 MB (session preview only).'
-                    : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت (معاينة للجلسة الحالية).'}
+                    ? 'JPG/PNG/WebP up to 5 MB; uploaded to the portfolio database.'
+                    : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت؛ يتم حفظها على الخادم.'}
                 </p>
               </div>
             </div>
@@ -330,6 +344,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
               </button>
               <button
                 type="submit"
+                disabled={isSaving}
                 className="px-5 py-2 text-[13px] font-semibold cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ye-accent)',

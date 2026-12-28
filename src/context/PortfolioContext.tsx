@@ -18,7 +18,7 @@ import {
   SkillItem,
 } from '../data/portfolioData';
 import { isSafeImageSrc } from '../utils/validation';
-import { apiMutation, apiRequest } from '../services/api';
+import { apiMutation, apiRequest, apiUpload } from '../services/api';
 
 const STORAGE_KEY = 'youssef_portfolio_cms_v1';
 
@@ -40,8 +40,8 @@ interface PortfolioContextValue extends PortfolioStoreState {
   toggleProjectFeatured: (id: string) => Promise<void>;
   upsertSkill: (skill: SkillItem) => Promise<void>;
   deleteSkill: (id: string) => Promise<void>;
-  upsertCertificate: (cert: CertificateItem) => void;
-  deleteCertificate: (id: string) => void;
+  upsertCertificate: (cert: CertificateItem, imageFile?: File | null) => Promise<void>;
+  deleteCertificate: (id: string) => Promise<void>;
   upsertEducation: (edu: EducationItem) => void;
   deleteEducation: (id: string) => void;
   addMedia: (asset: MediaAsset) => void;
@@ -666,37 +666,42 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Deleted skill', 'تم حذف مهارة', found?.name ?? id),
       }));
     },
-    upsertCertificate: (cert) =>
+    upsertCertificate: async (cert, imageFile) => {
+      const isExisting = /^\d+$/.test(cert.id);
+      const formData = new FormData();
+      formData.append('title_en', cert.name.en.trim());
+      formData.append('title_ar', cert.name.ar.trim());
+      formData.append('issuer', cert.organization.trim());
+      formData.append('issue_date', /^\d{4}$/.test(cert.issueDate) ? `${cert.issueDate}-01-01` : /^\d{4}-\d{2}-\d{2}$/.test(cert.issueDate) ? cert.issueDate : '');
+      formData.append('credential_url', cert.verificationUrl.trim());
+      if (imageFile) formData.append('image', imageFile);
+      const saved = await apiUpload<{ id: number; image: string | null; issue_date: string | null }>(
+        isExisting ? `/certificates/${cert.id}/` : '/certificates/',
+        isExisting ? 'PATCH' : 'POST',
+        formData
+      );
+      const imageUrl = saved.image ? new URL(saved.image, 'http://127.0.0.1:8000').toString() : cert.image;
+      const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: saved.issue_date?.slice(0, 4) ?? '', isSample: false };
       setState((s) => {
-        const exists = s.certificates.some((c) => c.id === cert.id);
-        const certificates = exists
-          ? s.certificates.map((c) => (c.id === cert.id ? cert : c))
-          : [cert, ...s.certificates];
+        const exists = s.certificates.some((item) => item.id === cert.id || item.id === persisted.id);
         return {
           ...s,
-          certificates,
-          activity: pushActivity(
-            s.activity,
-            exists ? 'Updated certificate' : 'Added certificate',
-            exists ? 'تم تعديل شهادة' : 'تمت إضافة شهادة',
-            cert.name.en
-          ),
+          certificates: exists
+            ? s.certificates.map((item) => item.id === cert.id || item.id === persisted.id ? persisted : item)
+            : [persisted, ...s.certificates],
+          activity: pushActivity(s.activity, exists ? 'Updated certificate' : 'Added certificate', exists ? 'تم تعديل شهادة' : 'تمت إضافة شهادة', cert.name.en),
         };
-      }),
-    deleteCertificate: (id) =>
-      setState((s) => {
-        const found = s.certificates.find((c) => c.id === id);
-        return {
-          ...s,
-          certificates: s.certificates.filter((c) => c.id !== id),
-          activity: pushActivity(
-            s.activity,
-            'Deleted certificate',
-            'تم حذف شهادة',
-            found?.name.en ?? id
-          ),
-        };
-      }),
+      });
+    },
+    deleteCertificate: async (id) => {
+      const found = state.certificates.find((certificate) => certificate.id === id);
+      if (/^\d+$/.test(id)) await apiMutation<unknown>(`/certificates/${id}/`, 'DELETE');
+      setState((s) => ({
+        ...s,
+        certificates: s.certificates.filter((certificate) => certificate.id !== id),
+        activity: pushActivity(s.activity, 'Deleted certificate', 'تم حذف شهادة', found?.name.en ?? id),
+      }));
+    },
     upsertEducation: (edu) =>
       setState((s) => {
         const exists = s.education.some((e) => e.id === edu.id);

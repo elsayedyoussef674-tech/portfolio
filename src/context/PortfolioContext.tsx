@@ -34,7 +34,7 @@ interface PortfolioStoreState {
 }
 
 interface PortfolioContextValue extends PortfolioStoreState {
-  updateProfile: (next: ProfileData) => void;
+  updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
   upsertProject: (project: ProjectItem) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   toggleProjectFeatured: (id: string) => Promise<void>;
@@ -376,12 +376,25 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
     type ApiProfile = {
       full_name: string;
+      full_name_ar: string;
       role_en: string;
       role_ar: string;
       bio_en: string;
       bio_ar: string;
       about_en: string;
       about_ar: string;
+      about_intro_en: string;
+      about_intro_ar: string;
+      academic_background_en: string;
+      academic_background_ar: string;
+      interests_en: string;
+      interests_ar: string;
+      career_goals_en: string;
+      career_goals_ar: string;
+      approach_en: string;
+      approach_ar: string;
+      location_en: string;
+      location_ar: string;
       email: string;
       github_url: string;
       linkedin_url: string;
@@ -398,7 +411,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             ...current.profile,
             fullName: {
               en: apiProfile.full_name || current.profile.fullName.en,
-              ar: current.profile.fullName.ar,
+              ar: apiProfile.full_name_ar || current.profile.fullName.ar,
             },
             title: {
               en: apiProfile.role_en || current.profile.title.en,
@@ -413,8 +426,28 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               ar: apiProfile.about_ar || current.profile.aboutHeadline.ar,
             },
             aboutIntro: {
-              en: apiProfile.about_en || current.profile.aboutIntro.en,
-              ar: apiProfile.about_ar || current.profile.aboutIntro.ar,
+              en: apiProfile.about_intro_en || current.profile.aboutIntro.en,
+              ar: apiProfile.about_intro_ar || current.profile.aboutIntro.ar,
+            },
+            academicBackground: {
+              en: apiProfile.academic_background_en || current.profile.academicBackground.en,
+              ar: apiProfile.academic_background_ar || current.profile.academicBackground.ar,
+            },
+            interests: {
+              en: apiProfile.interests_en || current.profile.interests.en,
+              ar: apiProfile.interests_ar || current.profile.interests.ar,
+            },
+            careerGoals: {
+              en: apiProfile.career_goals_en || current.profile.careerGoals.en,
+              ar: apiProfile.career_goals_ar || current.profile.careerGoals.ar,
+            },
+            approach: {
+              en: apiProfile.approach_en || current.profile.approach.en,
+              ar: apiProfile.approach_ar || current.profile.approach.ar,
+            },
+            location: {
+              en: apiProfile.location_en || current.profile.location.en,
+              ar: apiProfile.location_ar || current.profile.location.ar,
             },
             profileImage: apiProfile.profile_image
               ? new URL(apiProfile.profile_image, 'http://127.0.0.1:8000').toString()
@@ -548,12 +581,37 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const value: PortfolioContextValue = {
     ...state,
-    updateProfile: (next) =>
-      setState((s) => ({
-        ...s,
-        profile: next,
-        activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en),
-      })),
+    updateProfile: async (next, imageFile) => {
+      const formData = new FormData();
+      formData.append('full_name', next.fullName.en.trim());
+      formData.append('full_name_ar', next.fullName.ar.trim());
+      formData.append('role_en', next.title.en.trim());
+      formData.append('role_ar', next.title.ar.trim());
+      formData.append('bio_en', next.heroDescription.en);
+      formData.append('bio_ar', next.heroDescription.ar);
+      formData.append('about_en', next.aboutHeadline.en);
+      formData.append('about_ar', next.aboutHeadline.ar);
+      formData.append('about_intro_en', next.aboutIntro.en);
+      formData.append('about_intro_ar', next.aboutIntro.ar);
+      formData.append('academic_background_en', next.academicBackground.en);
+      formData.append('academic_background_ar', next.academicBackground.ar);
+      formData.append('interests_en', next.interests.en);
+      formData.append('interests_ar', next.interests.ar);
+      formData.append('career_goals_en', next.careerGoals.en);
+      formData.append('career_goals_ar', next.careerGoals.ar);
+      formData.append('approach_en', next.approach.en);
+      formData.append('approach_ar', next.approach.ar);
+      formData.append('location_en', next.location.en);
+      formData.append('location_ar', next.location.ar);
+      formData.append('email', next.email.trim());
+      formData.append('github_url', next.githubUrl.trim());
+      formData.append('linkedin_url', next.linkedinUrl.trim());
+      if (imageFile) formData.append('profile_image', imageFile);
+      const saved = await apiUpload<{ profile_image: string | null }>('/profile/', 'PATCH', formData);
+      const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, 'http://127.0.0.1:8000').toString() : next.profileImage };
+      setState((s) => ({ ...s, profile: persisted,
+        activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en) }));
+    },
     upsertProject: async (project) => {
       const categories = await apiRequest<Array<{ id: number; name_en: string }>>('/categories/');
       const category = categories.find((item) => item.name_en === project.category);

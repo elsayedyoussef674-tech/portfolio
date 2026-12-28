@@ -968,7 +968,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
             </h3>
             <p className="text-[13.5px] text-[var(--ye-muted)]">
               {lang === 'en'
-                ? `Remove "${confirmDelete.title.en}" from the local preview store?`
+                ? `Remove "${confirmDelete.title.en}" from the database?`
                 : `هل تريد حذف "${confirmDelete.title.ar}"؟`}
             </p>
             <div className="flex justify-end gap-3">
@@ -981,10 +981,14 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  deleteProject(confirmDelete.id);
-                  setConfirmDelete(null);
-                  notify(lang === 'en' ? 'Project deleted.' : 'تم حذف المشروع.');
+                onClick={async () => {
+                  try {
+                    await deleteProject(confirmDelete.id);
+                    setConfirmDelete(null);
+                    notify(lang === 'en' ? 'Project deleted from database.' : 'تم حذف المشروع من قاعدة البيانات.');
+                  } catch (error) {
+                    notify(error instanceof Error ? error.message : 'Could not delete project.');
+                  }
                 }}
                 className="px-4 py-2 text-[13px] font-semibold bg-rose-600 text-white cursor-pointer"
               >

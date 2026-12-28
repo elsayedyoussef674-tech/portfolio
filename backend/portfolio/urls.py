@@ -10,6 +10,7 @@ from .views import (
     CertificateListView,
     CertificateDetailView,
     EducationListView,
+    EducationDetailView,
     ContactMessageCreateView,
     csrf_cookie,
     admin_session,
@@ -40,6 +41,7 @@ urlpatterns = [
     path("certificates/", CertificateListView.as_view(), name="certificates"),
     path("certificates/<int:pk>/", CertificateDetailView.as_view(), name="certificate-detail"),
     path("education/", EducationListView.as_view(), name="education"),
+    path("education/<int:pk>/", EducationDetailView.as_view(), name="education-detail"),
 
     path("contact/", ContactMessageCreateView.as_view(), name="contact"),
 ]

@@ -74,10 +74,16 @@ class ProjectCategoryListView(generics.ListAPIView):
     permission_classes = [AllowAny]
 
 
-class SkillListView(generics.ListAPIView):
+class SkillListView(generics.ListCreateAPIView):
     queryset = Skill.objects.all()
     serializer_class = SkillSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class SkillDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Skill.objects.all()
+    serializer_class = SkillSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 
 class CertificateListView(generics.ListAPIView):

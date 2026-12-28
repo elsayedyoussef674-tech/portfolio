@@ -12,6 +12,8 @@ from .views import (
     EducationListView,
     EducationDetailView,
     ContactMessageCreateView,
+    MediaAssetListView,
+    MediaAssetDetailView,
     csrf_cookie,
     admin_session,
     admin_login,
@@ -42,6 +44,9 @@ urlpatterns = [
     path("certificates/<int:pk>/", CertificateDetailView.as_view(), name="certificate-detail"),
     path("education/", EducationListView.as_view(), name="education"),
     path("education/<int:pk>/", EducationDetailView.as_view(), name="education-detail"),
+
+    path("media/", MediaAssetListView.as_view(), name="media"),
+    path("media/<int:pk>/", MediaAssetDetailView.as_view(), name="media-detail"),
 
     path("contact/", ContactMessageCreateView.as_view(), name="contact"),
 ]

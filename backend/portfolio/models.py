@@ -55,20 +55,20 @@ class ProjectCategory(models.Model):
 class Skill(models.Model):
 
     class SkillCategory(models.TextChoices):
-        FRONTEND = "frontend", "Frontend"
-        BACKEND = "backend", "Backend"
-        DATABASE = "database", "Database"
-        DATA = "data", "Data & AI"
-        TOOLS = "tools", "Tools"
-        OTHER = "other", "Other"
+        PROGRAMMING = "programming", "Programming Languages"
+        DATA_ANALYSIS = "data_analysis", "Data Analysis"
+        DATABASES = "databases", "Databases"
+        DATA_VISUALIZATION = "data_visualization", "Data Visualization"
+        AI_ML = "ai_ml", "AI & Machine Learning"
+        TOOLS = "tools", "Tools & Technologies"
 
     name_en = models.CharField(max_length=100)
     name_ar = models.CharField(max_length=100, blank=True)
 
     category = models.CharField(
-        max_length=20,
+        max_length=30,
         choices=SkillCategory.choices,
-        default=SkillCategory.OTHER
+        default=SkillCategory.TOOLS
     )
 
     icon = models.CharField(max_length=100, blank=True)

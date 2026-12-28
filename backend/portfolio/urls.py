@@ -6,6 +6,7 @@ from .views import (
     ProjectDetailView,
     ProjectCategoryListView,
     SkillListView,
+    SkillDetailView,
     CertificateListView,
     EducationListView,
     ContactMessageCreateView,
@@ -33,6 +34,7 @@ urlpatterns = [
 
     path("categories/", ProjectCategoryListView.as_view(), name="categories"),
     path("skills/", SkillListView.as_view(), name="skills"),
+    path("skills/<int:pk>/", SkillDetailView.as_view(), name="skill-detail"),
 
     path("certificates/", CertificateListView.as_view(), name="certificates"),
     path("education/", EducationListView.as_view(), name="education"),

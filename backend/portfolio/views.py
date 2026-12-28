@@ -98,10 +98,16 @@ class CertificateDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
 
-class EducationListView(generics.ListAPIView):
+class EducationListView(generics.ListCreateAPIView):
     queryset = Education.objects.all()
     serializer_class = EducationSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class EducationDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Education.objects.all()
+    serializer_class = EducationSerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 
 class ContactMessageCreateView(generics.CreateAPIView):

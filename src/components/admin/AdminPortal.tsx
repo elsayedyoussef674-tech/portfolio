@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   Bell,
+  Mail,
   ExternalLink,
   FolderKanban,
   GraduationCap,
@@ -30,6 +31,7 @@ import { AdminCertificates } from './AdminCertificates';
 import { AdminEducation } from './AdminEducation';
 import { AdminProfile } from './AdminProfile';
 import { AdminMedia } from './AdminMedia';
+import { AdminMessages } from './AdminMessages';
 import { AdminSettings } from './AdminSettings';
 import { adminLogout, getAdminSession } from '../../services/api';
 
@@ -132,6 +134,7 @@ export function AdminPortal({
     { id: 'education', label: { en: 'Education', ar: 'التعليم' }, icon: GraduationCap },
     { id: 'profile', label: { en: 'Profile / About', ar: 'الملف الشخصي' }, icon: UserPen },
     { id: 'media', label: { en: 'Media Library', ar: 'مكتبة الوسائط' }, icon: ImageIcon },
+    { id: 'messages', label: { en: 'Messages', ar: 'الرسائل' }, icon: Mail },
     { id: 'settings', label: { en: 'Settings', ar: 'الإعدادات' }, icon: Settings },
   ];
 
@@ -153,6 +156,8 @@ export function AdminPortal({
         return <AdminProfile lang={lang} />;
       case 'media':
         return <AdminMedia lang={lang} />;
+      case 'messages':
+        return <AdminMessages lang={lang} />;
       case 'settings':
         return <AdminSettings lang={lang} />;
     }

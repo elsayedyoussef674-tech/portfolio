@@ -140,6 +140,24 @@ class ContactMessageCreateView(generics.CreateAPIView):
     permission_classes = [AllowAny]
 
 
+class IsAdminUserOnly(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser))
+
+
+class AdminContactMessageListView(generics.ListAPIView):
+    queryset = ContactMessage.objects.all()
+    serializer_class = ContactMessageSerializer
+    permission_classes = [IsAdminUserOnly]
+
+
+class AdminContactMessageDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = ContactMessage.objects.all()
+    serializer_class = ContactMessageSerializer
+    permission_classes = [IsAdminUserOnly]
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+
 # ---------------------------------------------------------------------------
 # Admin authentication and password recovery
 # ---------------------------------------------------------------------------

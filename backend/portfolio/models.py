@@ -1,3 +1,208 @@
 from django.db import models
 
-# Create your models here.
+
+class Profile(models.Model):
+    full_name = models.CharField(max_length=150)
+    role_en = models.CharField(max_length=150, blank=True)
+    role_ar = models.CharField(max_length=150, blank=True)
+
+    bio_en = models.TextField(blank=True)
+    bio_ar = models.TextField(blank=True)
+
+    about_en = models.TextField(blank=True)
+    about_ar = models.TextField(blank=True)
+
+    email = models.EmailField(blank=True)
+    github_url = models.URLField(blank=True)
+    linkedin_url = models.URLField(blank=True)
+
+    profile_image = models.ImageField(
+        upload_to="profile/images/",
+        blank=True,
+        null=True
+    )
+
+    resume = models.FileField(
+        upload_to="profile/resumes/",
+        blank=True,
+        null=True
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Profile"
+        verbose_name_plural = "Profile"
+
+    def __str__(self):
+        return self.full_name
+
+
+class ProjectCategory(models.Model):
+    name_en = models.CharField(max_length=100)
+    name_ar = models.CharField(max_length=100, blank=True)
+    slug = models.SlugField(unique=True)
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "name_en"]
+        verbose_name_plural = "Project Categories"
+
+    def __str__(self):
+        return self.name_en
+
+
+class Skill(models.Model):
+
+    class SkillCategory(models.TextChoices):
+        FRONTEND = "frontend", "Frontend"
+        BACKEND = "backend", "Backend"
+        DATABASE = "database", "Database"
+        DATA = "data", "Data & AI"
+        TOOLS = "tools", "Tools"
+        OTHER = "other", "Other"
+
+    name_en = models.CharField(max_length=100)
+    name_ar = models.CharField(max_length=100, blank=True)
+
+    category = models.CharField(
+        max_length=20,
+        choices=SkillCategory.choices,
+        default=SkillCategory.OTHER
+    )
+
+    icon = models.CharField(max_length=100, blank=True)
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "name_en"]
+
+    def __str__(self):
+        return self.name_en
+
+
+class Project(models.Model):
+
+    class ProjectStatus(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
+    title_en = models.CharField(max_length=200)
+    title_ar = models.CharField(max_length=200, blank=True)
+
+    slug = models.SlugField(unique=True)
+
+    summary_en = models.CharField(max_length=300, blank=True)
+    summary_ar = models.CharField(max_length=300, blank=True)
+
+    description_en = models.TextField(blank=True)
+    description_ar = models.TextField(blank=True)
+
+    category = models.ForeignKey(
+        ProjectCategory,
+        on_delete=models.PROTECT,
+        related_name="projects"
+    )
+
+    skills = models.ManyToManyField(
+        Skill,
+        related_name="projects",
+        blank=True
+    )
+
+    thumbnail = models.ImageField(
+        upload_to="projects/thumbnails/",
+        blank=True,
+        null=True
+    )
+
+    cover_image = models.ImageField(
+        upload_to="projects/covers/",
+        blank=True,
+        null=True
+    )
+
+    github_url = models.URLField(blank=True)
+    demo_url = models.URLField(blank=True)
+
+    status = models.CharField(
+        max_length=10,
+        choices=ProjectStatus.choices,
+        default=ProjectStatus.DRAFT
+    )
+
+    is_featured = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "-created_at"]
+
+    def __str__(self):
+        return self.title_en
+
+
+class Certificate(models.Model):
+    title_en = models.CharField(max_length=200)
+    title_ar = models.CharField(max_length=200, blank=True)
+
+    issuer = models.CharField(max_length=200)
+    description_en = models.TextField(blank=True)
+    description_ar = models.TextField(blank=True)
+
+    issue_date = models.DateField(blank=True, null=True)
+    credential_url = models.URLField(blank=True)
+
+    image = models.ImageField(
+        upload_to="certificates/",
+        blank=True,
+        null=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issue_date", "-created_at"]
+
+    def __str__(self):
+        return self.title_en
+
+
+class Education(models.Model):
+    institution = models.CharField(max_length=200)
+    degree_en = models.CharField(max_length=200)
+    degree_ar = models.CharField(max_length=200, blank=True)
+
+    description_en = models.TextField(blank=True)
+    description_ar = models.TextField(blank=True)
+
+    start_date = models.DateField()
+    end_date = models.DateField(blank=True, null=True)
+
+    is_current = models.BooleanField(default=False)
+
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "-start_date"]
+
+    def __str__(self):
+        return f"{self.degree_en} - {self.institution}"
+
+
+class ContactMessage(models.Model):
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} - {self.subject}"

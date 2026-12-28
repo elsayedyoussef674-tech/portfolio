@@ -129,6 +129,10 @@ class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
     serializer_class = MediaAssetSerializer
     permission_classes = [IsAdminOrReadOnly]
 
+    def perform_destroy(self, instance):
+        instance.file.delete(save=False)
+        instance.delete()
+
 
 class ContactMessageCreateView(generics.CreateAPIView):
     queryset = ContactMessage.objects.all()

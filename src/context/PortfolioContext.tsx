@@ -18,6 +18,7 @@ import {
   SkillItem,
 } from '../data/portfolioData';
 import { isSafeImageSrc } from '../utils/validation';
+import { apiRequest } from '../services/api';
 
 const STORAGE_KEY = 'youssef_portfolio_cms_v1';
 
@@ -210,6 +211,55 @@ function loadState(): PortfolioStoreState {
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PortfolioStoreState>(() => loadState());
+
+  // Load skills from Django when the API has saved records.
+  // Keep local sample data as a fallback while the database is empty or offline.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiSkill = {
+      id: number;
+      name_en: string;
+      name_ar: string;
+      category: string;
+      icon: string;
+      display_order: number;
+    };
+
+    const categoryMap: Record<string, SkillItem['category']> = {
+      programming: 'Programming Languages',
+      data_analysis: 'Data Analysis',
+      databases: 'Databases',
+      data_visualization: 'Data Visualization',
+      ai_ml: 'AI & Machine Learning',
+      tools: 'Tools & Technologies',
+    };
+
+    apiRequest<ApiSkill[]>('/skills/')
+      .then((apiSkills) => {
+        if (!isActive || !Array.isArray(apiSkills) || apiSkills.length === 0) return;
+
+        const mappedSkills: SkillItem[] = apiSkills.map((skill) => ({
+          id: String(skill.id),
+          name: skill.name_en,
+          category: categoryMap[skill.category] ?? 'Tools & Technologies',
+          icon: skill.icon || 'Code2',
+          order: skill.display_order,
+        }));
+
+        setState((current) => ({
+          ...current,
+          skills: mappedSkills,
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load skills from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {

@@ -143,7 +143,18 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 # Email
-EMAIL_BACKEND = os.getenv(\n    "EMAIL_BACKEND",\n    "django.core.mail.backends.console.EmailBackend",\n)\nEMAIL_HOST = os.getenv("EMAIL_HOST", "")\nEMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))\nEMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")\nEMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")\nEMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"\nEMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "false").lower() == "true"\nDEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "webmaster@localhost")\nFRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "false").lower() == "true"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "webmaster@localhost")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 
 
 # Default primary key field type

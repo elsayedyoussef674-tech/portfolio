@@ -3,6 +3,7 @@ from django.db import models
 
 class Profile(models.Model):
     full_name = models.CharField(max_length=150)
+    full_name_ar = models.CharField(max_length=150, blank=True)
     role_en = models.CharField(max_length=150, blank=True)
     role_ar = models.CharField(max_length=150, blank=True)
 
@@ -11,6 +12,18 @@ class Profile(models.Model):
 
     about_en = models.TextField(blank=True)
     about_ar = models.TextField(blank=True)
+    about_intro_en = models.TextField(blank=True)
+    about_intro_ar = models.TextField(blank=True)
+    academic_background_en = models.TextField(blank=True)
+    academic_background_ar = models.TextField(blank=True)
+    interests_en = models.TextField(blank=True)
+    interests_ar = models.TextField(blank=True)
+    career_goals_en = models.TextField(blank=True)
+    career_goals_ar = models.TextField(blank=True)
+    approach_en = models.TextField(blank=True)
+    approach_ar = models.TextField(blank=True)
+    location_en = models.CharField(max_length=200, blank=True)
+    location_ar = models.CharField(max_length=200, blank=True)
 
     email = models.EmailField(blank=True)
     github_url = models.URLField(blank=True)

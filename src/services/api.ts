@@ -66,3 +66,12 @@ export async function requestPasswordReset(email: string): Promise<{ detail: str
 export async function confirmPasswordReset(uid: string, token: string, newPassword: string): Promise<{ detail: string }> {
   return authPost<{ detail: string }>('/auth/password-reset/confirm/', { uid, token, new_password: newPassword });
 }
+
+export async function apiUpload<T>(endpoint: string, method: 'POST' | 'PATCH', formData: FormData): Promise<T> {
+  const csrfToken = await ensureCsrfCookie();
+  return apiRequest<T>(endpoint, {
+    method,
+    body: formData,
+    headers: { 'X-CSRFToken': csrfToken },
+  });
+}

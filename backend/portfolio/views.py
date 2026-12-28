@@ -9,6 +9,7 @@ from .models import (
     Certificate,
     Education,
     ContactMessage,
+    MediaAsset,
 )
 
 from .serializers import (
@@ -19,6 +20,7 @@ from .serializers import (
     CertificateSerializer,
     EducationSerializer,
     ContactMessageSerializer,
+    MediaAssetSerializer,
 )
 
 
@@ -113,6 +115,18 @@ class EducationListView(generics.ListCreateAPIView):
 class EducationDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Education.objects.all()
     serializer_class = EducationSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class MediaAssetListView(generics.ListCreateAPIView):
+    queryset = MediaAsset.objects.all()
+    serializer_class = MediaAssetSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
+    queryset = MediaAsset.objects.all()
+    serializer_class = MediaAssetSerializer
     permission_classes = [IsAdminOrReadOnly]
 
 

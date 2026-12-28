@@ -15,11 +15,31 @@ async function ensureCsrfCookie(): Promise<string> {
 }
 
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrfToken = await ensureCsrfCookie();
+    headers.set('X-CSRFToken', csrfToken);
+    if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+  }
   const response = await fetch(API_BASE_URL + endpoint, {
-    ...options, credentials: 'include', headers: { ...options.headers },
+    ...options, method, credentials: 'include', headers,
   });
-  if (!response.ok) throw new Error('API Error: ' + response.status + ' ' + response.statusText);
-  return response.json() as Promise<T>;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof payload.detail === 'string' ? payload.detail : JSON.stringify(payload);
+    throw new Error(detail || ('API Error: ' + response.status + ' ' + response.statusText));
+  }
+  return payload as T;
+}
+
+export async function apiMutation<T>(endpoint: string, method: 'POST' | 'PATCH' | 'DELETE', body?: Record<string, unknown>): Promise<T> {
+  return apiRequest<T>(endpoint, {
+    method,
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
 }
 
 async function authPost<T>(endpoint: string, body: Record<string, string>): Promise<T> {

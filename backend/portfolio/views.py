@@ -85,3 +85,149 @@ class ContactMessageCreateView(generics.CreateAPIView):
     queryset = ContactMessage.objects.all()
     serializer_class = ContactMessageSerializer
     permission_classes = [AllowAny]
+
+# ---------------------------------------------------------------------------
+# Admin authentication and password recovery
+# ---------------------------------------------------------------------------
+import json
+
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_POST
+
+
+def _json_body(request):
+    try:
+        return json.loads(request.body or "{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+
+
+@ensure_csrf_cookie
+@require_GET
+def csrf_cookie(request):
+    return JsonResponse({"detail": "CSRF cookie set.", "csrfToken": get_token(request)})
+
+
+@require_GET
+def admin_session(request):
+    user = request.user
+    authenticated = bool(user.is_authenticated and (user.is_staff or user.is_superuser))
+    return JsonResponse({
+        "authenticated": authenticated,
+        "username": user.get_username() if authenticated else None,
+    })
+
+
+@csrf_protect
+@require_POST
+def admin_login(request):
+    data = _json_body(request)
+    if not isinstance(data, dict):
+        return JsonResponse({"detail": "Invalid request."}, status=400)
+
+    identifier = str(data.get("identifier", "")).strip()
+    password = str(data.get("password", ""))
+    if not identifier or not password:
+        return JsonResponse({"detail": "Enter your username/email and password."}, status=400)
+
+    User = get_user_model()
+    username = identifier
+    if "@" in identifier:
+        matching_user = User.objects.filter(email__iexact=identifier, is_active=True).first()
+        username = matching_user.get_username() if matching_user else identifier
+
+    user = authenticate(request, username=username, password=password)
+    if user is None or not user.is_active or not (user.is_staff or user.is_superuser):
+        return JsonResponse({"detail": "Invalid username/email or password."}, status=401)
+
+    login(request, user)
+    return JsonResponse({"authenticated": True, "username": user.get_username()})
+
+
+@csrf_protect
+@require_POST
+def admin_logout(request):
+    logout(request)
+    return JsonResponse({"detail": "Signed out."})
+
+
+@csrf_protect
+@require_POST
+def password_reset_request(request):
+    data = _json_body(request)
+    if not isinstance(data, dict):
+        return JsonResponse({"detail": "If an eligible account exists, a reset link will be sent."})
+
+    email = str(data.get("email", "")).strip()
+    User = get_user_model()
+    user = User.objects.filter(
+        email__iexact=email,
+        is_active=True,
+        is_staff=True,
+    ).first() if email else None
+
+    if user and user.email:
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        reset_url = (
+            f"{settings.FRONTEND_URL}/?reset_password=1"
+            f"&uid={uid}&token={token}"
+        )
+        send_mail(
+            subject="Reset your Portfolio Admin password",
+            message=(
+                f"Hello {user.get_username()},\n\n"
+                "We received a request to reset your admin password. "
+                "Open the link below to choose a new password.\n\n"
+                f"{reset_url}\n\n"
+                "If you did not request this, you can ignore this email."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+    # Always return the same response so email addresses cannot be enumerated.
+    return JsonResponse({
+        "detail": "If an eligible account exists, a password reset link will be sent."
+    })
+
+
+@csrf_protect
+@require_POST
+def password_reset_confirm(request):
+    data = _json_body(request)
+    if not isinstance(data, dict):
+        return JsonResponse({"detail": "Invalid or expired reset link."}, status=400)
+
+    uid = str(data.get("uid", ""))
+    token = str(data.get("token", ""))
+    new_password = str(data.get("new_password", ""))
+
+    try:
+        user_id = force_str(urlsafe_base64_decode(uid))
+        user = get_user_model().objects.get(pk=user_id, is_active=True, is_staff=True)
+    except (TypeError, ValueError, OverflowError, get_user_model().DoesNotExist):
+        return JsonResponse({"detail": "Invalid or expired reset link."}, status=400)
+
+    if not default_token_generator.check_token(user, token):
+        return JsonResponse({"detail": "Invalid or expired reset link."}, status=400)
+
+    try:
+        validate_password(new_password, user=user)
+    except ValidationError as error:
+        return JsonResponse({"detail": " ".join(error.messages)}, status=400)
+
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+    return JsonResponse({"detail": "Password has been reset successfully."})

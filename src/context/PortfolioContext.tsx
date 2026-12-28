@@ -581,7 +581,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         status: project.status,
         is_featured: project.featured,
       };
-      const isExisting = /^\\d+$/.test(project.id);
+      const isExisting = /^\d+$/.test(project.id);
       const saved = await apiMutation<{ id: number; slug: string }> (
         isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
         isExisting ? 'PATCH' : 'POST',
@@ -601,7 +601,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     },
     deleteProject: async (id) => {
       const found = state.projects.find((p) => p.id === id);
-      if (/^\\d+$/.test(id)) {
+      if (/^\d+$/.test(id)) {
         const slug = found?.slug;
         if (!slug) throw new Error('Project slug is missing.');
         await apiMutation<unknown>(`/projects/${encodeURIComponent(slug)}/`, 'DELETE');
@@ -615,7 +615,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     toggleProjectFeatured: async (id) => {
       const found = state.projects.find((p) => p.id === id);
       if (!found) return;
-      if (!/^\\d+$/.test(id)) throw new Error('Save this project to the database before changing its featured status.');
+      if (!/^\d+$/.test(id)) throw new Error('Save this project to the database before changing its featured status.');
       await apiMutation<unknown>(`/projects/${encodeURIComponent(found.slug)}/`, 'PATCH', { is_featured: !found.featured });
       setState((s) => ({
         ...s,

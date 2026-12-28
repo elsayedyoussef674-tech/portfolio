@@ -7,6 +7,7 @@ from .models import (
     Certificate,
     Education,
     ContactMessage,
+    MediaAsset,
 )
 
 
@@ -74,6 +75,15 @@ class EducationAdmin(admin.ModelAdmin):
     list_filter = ("is_current",)
     search_fields = ("institution", "degree_en", "degree_ar")
     ordering = ("display_order", "-start_date")
+
+
+@admin.register(MediaAsset)
+class MediaAssetAdmin(admin.ModelAdmin):
+    list_display = ("name", "folder", "content_type", "size_bytes", "uploaded_at")
+    list_filter = ("folder", "content_type", "uploaded_at")
+    search_fields = ("name",)
+    readonly_fields = ("uploaded_at", "size_bytes", "content_type")
+    ordering = ("-uploaded_at",)
 
 
 @admin.register(ContactMessage)

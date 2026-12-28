@@ -261,6 +261,185 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Load certificates from Django; keep sample content if the database is empty or unavailable.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiCertificate = {
+      id: number;
+      title_en: string;
+      title_ar: string;
+      issuer: string;
+      issue_date: string | null;
+      credential_url: string;
+      image: string | null;
+    };
+
+    const mediaUrl = (value: string | null | undefined, fallback: string) => {
+      if (!value) return fallback;
+      try {
+        return new URL(value, 'http://127.0.0.1:8000').toString();
+      } catch {
+        return fallback;
+      }
+    };
+
+    apiRequest<ApiCertificate[]>('/certificates/')
+      .then((apiCertificates) => {
+        if (!isActive || !Array.isArray(apiCertificates) || apiCertificates.length === 0) return;
+
+        const mappedCertificates: CertificateItem[] = apiCertificates.map((certificate) => ({
+          id: String(certificate.id),
+          name: {
+            en: certificate.title_en,
+            ar: certificate.title_ar || certificate.title_en,
+          },
+          organization: certificate.issuer,
+          issueDate: certificate.issue_date || '',
+          credentialId: '',
+          verificationUrl: certificate.credential_url || '',
+          image: mediaUrl(certificate.image, ''),
+          isSample: false,
+        }));
+
+        setState((current) => ({
+          ...current,
+          certificates: mappedCertificates,
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load certificates from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  // Load education records from Django; retain local sample education as a fallback.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiEducation = {
+      id: number;
+      institution: string;
+      degree_en: string;
+      degree_ar: string;
+      description_en: string;
+      description_ar: string;
+      start_date: string;
+      end_date: string | null;
+      is_current: boolean;
+      display_order: number;
+    };
+
+    const yearFromDate = (value: string | null | undefined) =>
+      value ? new Date(value).getUTCFullYear().toString() : '';
+
+    apiRequest<ApiEducation[]>('/education/')
+      .then((apiEducation) => {
+        if (!isActive || !Array.isArray(apiEducation) || apiEducation.length === 0) return;
+
+        const mappedEducation: EducationItem[] = apiEducation.map((education) => ({
+          id: String(education.id),
+          institution: {
+            en: education.institution,
+            ar: education.institution,
+          },
+          degree: {
+            en: education.degree_en,
+            ar: education.degree_ar || education.degree_en,
+          },
+          major: INITIAL_EDUCATION[0]?.major ?? { en: '', ar: '' },
+          startDate: yearFromDate(education.start_date),
+          endDate: education.is_current ? 'Present' : yearFromDate(education.end_date),
+          location: INITIAL_EDUCATION[0]?.location ?? { en: '', ar: '' },
+          description: {
+            en: education.description_en || '',
+            ar: education.description_ar || education.description_en || '',
+          },
+          coursework: { en: [], ar: [] },
+          order: education.display_order,
+        }));
+
+        setState((current) => ({
+          ...current,
+          education: mappedEducation,
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load education from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  // Load the profile from Django when a profile record exists.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiProfile = {
+      full_name: string;
+      role_en: string;
+      role_ar: string;
+      bio_en: string;
+      bio_ar: string;
+      about_en: string;
+      about_ar: string;
+      email: string;
+      github_url: string;
+      linkedin_url: string;
+      profile_image: string | null;
+    };
+
+    apiRequest<ApiProfile>('/profile/')
+      .then((apiProfile) => {
+        if (!isActive || !apiProfile || typeof apiProfile !== 'object') return;
+
+        setState((current) => ({
+          ...current,
+          profile: {
+            ...current.profile,
+            fullName: {
+              en: apiProfile.full_name || current.profile.fullName.en,
+              ar: current.profile.fullName.ar,
+            },
+            title: {
+              en: apiProfile.role_en || current.profile.title.en,
+              ar: apiProfile.role_ar || current.profile.title.ar,
+            },
+            heroDescription: {
+              en: apiProfile.bio_en || current.profile.heroDescription.en,
+              ar: apiProfile.bio_ar || current.profile.heroDescription.ar,
+            },
+            aboutHeadline: {
+              en: apiProfile.about_en || current.profile.aboutHeadline.en,
+              ar: apiProfile.about_ar || current.profile.aboutHeadline.ar,
+            },
+            aboutIntro: {
+              en: apiProfile.about_en || current.profile.aboutIntro.en,
+              ar: apiProfile.about_ar || current.profile.aboutIntro.ar,
+            },
+            profileImage: apiProfile.profile_image
+              ? new URL(apiProfile.profile_image, 'http://127.0.0.1:8000').toString()
+              : current.profile.profileImage,
+            email: apiProfile.email || current.profile.email,
+            githubUrl: apiProfile.github_url || current.profile.githubUrl,
+            linkedinUrl: apiProfile.linkedin_url || current.profile.linkedinUrl,
+          },
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load profile from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   // Load published projects from Django when the API has saved records.
   // Keep the existing sample projects as a fallback while the database is empty or offline.
   useEffect(() => {

@@ -10,6 +10,10 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Settings,
   Sun,
   UserPen,
@@ -47,9 +51,19 @@ export function AdminPortal({
   const isRtl = lang === 'ar';
   const [signedIn, setSignedIn] = useState(false);
   const [section, setSection] = useState<AdminSection>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -126,28 +140,118 @@ export function AdminPortal({
       className="min-h-screen flex bg-[var(--ye-bg)] text-[var(--ye-text)] transition-colors duration-300"
     >
       {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
+      {mobileSidebarOpen && (
         <div
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => setMobileSidebarOpen(false)}
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
         />
       )}
 
-      {/* Sidebar */}
+      {/* Desktop Sidebar (in normal flex flow — pushes content cleanly, never overlaps) */}
       <aside
-        className={`fixed lg:sticky top-0 inset-y-0 start-0 z-50 w-[260px] h-screen bg-[var(--ye-surface)] border-e border-[var(--ye-border)] flex flex-col justify-between transition-transform duration-200 ${
-          sidebarOpen
-            ? 'translate-x-0'
+        aria-hidden={!desktopSidebarOpen}
+        className={`hidden lg:flex shrink-0 sticky top-0 h-screen overflow-hidden bg-[var(--ye-surface)] transition-[width,border-color] duration-200 ${
+          desktopSidebarOpen
+            ? 'w-[260px] border-e border-[var(--ye-border)]'
+            : 'w-0 border-e-0'
+        }`}
+      >
+        <div
+          className={`w-[260px] h-full flex flex-col justify-between shrink-0 ${
+            desktopSidebarOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
+          }`}
+        >
+          <div>
+            <div className="h-16 px-5 border-b border-[var(--ye-border)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0"
+                  style={{
+                    backgroundColor: 'var(--ye-accent)',
+                    color: 'var(--ye-accent-ink)',
+                  }}
+                >
+                  YE
+                </span>
+                <span className="text-[14px] font-bold tracking-tight truncate">
+                  {lang === 'en' ? 'Admin Panel' : 'لوحة التحكم'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDesktopSidebarOpen(false)}
+                aria-label={lang === 'en' ? 'Collapse sidebar' : 'إغلاق القائمة الجانبية'}
+                className="p-1.5 text-[var(--ye-muted)] hover:text-[var(--ye-text)] transition-colors cursor-pointer shrink-0"
+              >
+                {isRtl ? (
+                  <PanelRightClose className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            <nav className="p-3 space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[var(--ye-accent)]/12 text-[var(--ye-accent)]'
+                        : 'text-[var(--ye-muted)] hover:text-[var(--ye-text)] hover:bg-[var(--ye-bg)]/60'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <span>{item.label[lang]}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="p-4 border-t border-[var(--ye-border)] space-y-2">
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'en' ? 'View Live Site' : 'عرض الموقع'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSignedIn(false)}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ye-muted)] hover:text-rose-500 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'en' ? 'Sign Out (Preview)' : 'تسجيل الخروج'}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      <aside
+        aria-hidden={!mobileSidebarOpen}
+        className={`lg:hidden fixed top-0 inset-y-0 start-0 z-50 w-[260px] max-w-[82vw] h-screen bg-[var(--ye-surface)] border-e border-[var(--ye-border)] flex flex-col justify-between transition-transform duration-200 ${
+          mobileSidebarOpen
+            ? 'translate-x-0 pointer-events-auto'
             : isRtl
-              ? 'translate-x-full lg:translate-x-0'
-              : '-translate-x-full lg:translate-x-0'
+              ? 'translate-x-full pointer-events-none'
+              : '-translate-x-full pointer-events-none'
         }`}
       >
         <div>
           <div className="h-16 px-5 border-b border-[var(--ye-border)] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <span
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-extrabold"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0"
                 style={{
                   backgroundColor: 'var(--ye-accent)',
                   color: 'var(--ye-accent-ink)',
@@ -161,9 +265,9 @@ export function AdminPortal({
             </div>
             <button
               type="button"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => setMobileSidebarOpen(false)}
               aria-label={lang === 'en' ? 'Close sidebar' : 'إغلاق القائمة'}
-              className="lg:hidden p-1 text-[var(--ye-muted)] cursor-pointer"
+              className="p-1 text-[var(--ye-muted)] hover:text-[var(--ye-text)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -179,7 +283,7 @@ export function AdminPortal({
                   type="button"
                   onClick={() => {
                     setSection(item.id);
-                    setSidebarOpen(false);
+                    setMobileSidebarOpen(false);
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] font-medium transition-colors cursor-pointer ${
                     active
@@ -221,14 +325,54 @@ export function AdminPortal({
         {/* Top Bar */}
         <header className="sticky top-0 z-30 h-16 px-4 sm:px-8 border-b border-[var(--ye-border)] bg-[var(--ye-bg)]/95 backdrop-blur-md flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
+            {/* Mobile Sidebar Toggle */}
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open sidebar"
-              className="lg:hidden p-1.5 text-[var(--ye-text)] cursor-pointer"
+              onClick={() => setMobileSidebarOpen((v) => !v)}
+              aria-label={
+                mobileSidebarOpen
+                  ? lang === 'en'
+                    ? 'Close sidebar'
+                    : 'إغلاق القائمة الجانبية'
+                  : lang === 'en'
+                    ? 'Open sidebar'
+                    : 'فتح القائمة الجانبية'
+              }
+              aria-expanded={mobileSidebarOpen}
+              className="lg:hidden p-1.5 border border-[var(--ye-border)] hover:border-[var(--ye-accent)] text-[var(--ye-text)] transition-colors cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
+
+            {/* Desktop Sidebar Toggle */}
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarOpen((v) => !v)}
+              aria-label={
+                desktopSidebarOpen
+                  ? lang === 'en'
+                    ? 'Hide sidebar'
+                    : 'إخفاء القائمة الجانبية'
+                  : lang === 'en'
+                    ? 'Show sidebar'
+                    : 'إظهار القائمة الجانبية'
+              }
+              aria-expanded={desktopSidebarOpen}
+              className="hidden lg:inline-flex items-center justify-center p-2 border border-[var(--ye-border)] hover:border-[var(--ye-accent)] text-[var(--ye-text)] transition-colors cursor-pointer shrink-0"
+            >
+              {isRtl ? (
+                desktopSidebarOpen ? (
+                  <PanelRightClose className="w-4 h-4" />
+                ) : (
+                  <PanelRightOpen className="w-4 h-4" />
+                )
+              ) : desktopSidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+
             <div className="text-[13px] truncate">
               <span className="text-[var(--ye-muted)]">{lang === 'en' ? 'Admin' : 'الإدارة'}</span>
               <span className="mx-2 text-[var(--ye-border)]">/</span>
@@ -310,7 +454,7 @@ export function AdminPortal({
           </div>
         </header>
 
-        <main className="flex-1 p-5 sm:p-8 lg:p-10 max-w-[1380px] w-full mx-auto">
+        <main className="flex-1 min-w-0 p-5 sm:p-8 lg:p-10 max-w-[1380px] w-full mx-auto">
           {renderSection()}
         </main>
       </div>

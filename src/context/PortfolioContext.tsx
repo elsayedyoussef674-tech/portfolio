@@ -44,8 +44,8 @@ interface PortfolioContextValue extends PortfolioStoreState {
   deleteCertificate: (id: string) => Promise<void>;
   upsertEducation: (edu: EducationItem) => Promise<void>;
   deleteEducation: (id: string) => Promise<void>;
-  addMedia: (asset: MediaAsset) => void;
-  deleteMedia: (id: string) => void;
+  addMedia: (file: File, folder: MediaAsset['folder']) => Promise<void>;
+  deleteMedia: (id: string) => Promise<void>;
   updateSettings: (next: SiteSettings) => void;
   resetAllSampleData: () => void;
 }
@@ -556,6 +556,45 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Load media library assets from Django while retaining bundled examples as a fallback.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiMediaAsset = {
+      id: number;
+      name: string;
+      url: string;
+      content_type: MediaAsset['type'];
+      size_bytes: number;
+      folder: MediaAsset['folder'];
+      uploaded_at: string;
+    };
+
+    apiRequest<ApiMediaAsset[]>('/media/')
+      .then((assets) => {
+        if (!isActive || !Array.isArray(assets) || assets.length === 0) return;
+        setState((current) => ({
+          ...current,
+          media: assets.map((asset) => ({
+            id: String(asset.id),
+            name: asset.name,
+            url: asset.url,
+            type: asset.content_type,
+            sizeBytes: asset.size_bytes,
+            uploadedAt: asset.uploaded_at.slice(0, 10),
+            folder: asset.folder,
+          })),
+        }));
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load media library from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -786,29 +825,39 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       setState((s) => ({ ...s, education: s.education.filter((item) => item.id !== id),
         activity: pushActivity(s.activity, 'Deleted education entry', 'تم حذف سجل التعليم', found?.institution.en ?? id) }));
     },
-    addMedia: (asset) =>
+    addMedia: async (file, folder) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('name', file.name);
+      formData.append('folder', folder);
+      const saved = await apiUpload<{
+        id: number; name: string; url: string; content_type: MediaAsset['type'];
+        size_bytes: number; folder: MediaAsset['folder']; uploaded_at: string;
+      }>('/media/', 'POST', formData);
+      const asset: MediaAsset = {
+        id: String(saved.id),
+        name: saved.name,
+        url: saved.url,
+        type: saved.content_type,
+        sizeBytes: saved.size_bytes,
+        uploadedAt: saved.uploaded_at.slice(0, 10),
+        folder: saved.folder,
+      };
       setState((s) => ({
         ...s,
         media: [asset, ...s.media],
         activity: pushActivity(s.activity, 'Uploaded media asset', 'تم رفع ملف وسائط', asset.name),
-      })),
-    deleteMedia: (id) =>
-      setState((s) => {
-        const found = s.media.find((m) => m.id === id);
-        if (found?.url.startsWith('blob:')) {
-          URL.revokeObjectURL(found.url);
-        }
-        return {
-          ...s,
-          media: s.media.filter((m) => m.id !== id),
-          activity: pushActivity(
-            s.activity,
-            'Deleted media asset',
-            'تم حذف ملف وسائط',
-            found?.name ?? id
-          ),
-        };
-      }),
+      }));
+    },
+    deleteMedia: async (id) => {
+      const found = state.media.find((item) => item.id === id);
+      if (/^\\d+$/.test(id)) await apiMutation<unknown>(`/media/${id}/`, 'DELETE');
+      setState((s) => ({
+        ...s,
+        media: s.media.filter((item) => item.id !== id),
+        activity: pushActivity(s.activity, 'Deleted media asset', 'تم حذف ملف وسائط', found?.name ?? id),
+      }));
+    },
     updateSettings: (next) =>
       setState((s) => ({
         ...s,

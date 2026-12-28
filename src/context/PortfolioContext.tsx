@@ -851,7 +851,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     },
     deleteMedia: async (id) => {
       const found = state.media.find((item) => item.id === id);
-      if (/^\\d+$/.test(id)) await apiMutation<unknown>(`/media/${id}/`, 'DELETE');
+      if (/^\d+$/.test(id)) await apiMutation<unknown>(`/media/${id}/`, 'DELETE');
       setState((s) => ({
         ...s,
         media: s.media.filter((item) => item.id !== id),

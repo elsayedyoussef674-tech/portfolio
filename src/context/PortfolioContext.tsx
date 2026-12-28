@@ -42,8 +42,8 @@ interface PortfolioContextValue extends PortfolioStoreState {
   deleteSkill: (id: string) => Promise<void>;
   upsertCertificate: (cert: CertificateItem, imageFile?: File | null) => Promise<void>;
   deleteCertificate: (id: string) => Promise<void>;
-  upsertEducation: (edu: EducationItem) => void;
-  deleteEducation: (id: string) => void;
+  upsertEducation: (edu: EducationItem) => Promise<void>;
+  deleteEducation: (id: string) => Promise<void>;
   addMedia: (asset: MediaAsset) => void;
   deleteMedia: (id: string) => void;
   updateSettings: (next: SiteSettings) => void;
@@ -321,16 +321,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     let isActive = true;
 
     type ApiEducation = {
-      id: number;
-      institution: string;
-      degree_en: string;
-      degree_ar: string;
-      description_en: string;
-      description_ar: string;
-      start_date: string;
-      end_date: string | null;
-      is_current: boolean;
-      display_order: number;
+      id: number; institution: string; degree_en: string; degree_ar: string;
+      major_en: string; major_ar: string; location_en: string; location_ar: string;
+      coursework_en: string[]; coursework_ar: string[]; description_en: string; description_ar: string;
+      start_date: string; end_date: string | null; is_current: boolean; display_order: number;
     };
 
     const yearFromDate = (value: string | null | undefined) =>
@@ -350,15 +344,15 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             en: education.degree_en,
             ar: education.degree_ar || education.degree_en,
           },
-          major: INITIAL_EDUCATION[0]?.major ?? { en: '', ar: '' },
+          major: { en: education.major_en || '', ar: education.major_ar || education.major_en || '' },
           startDate: yearFromDate(education.start_date),
           endDate: education.is_current ? 'Present' : yearFromDate(education.end_date),
-          location: INITIAL_EDUCATION[0]?.location ?? { en: '', ar: '' },
+          location: { en: education.location_en || '', ar: education.location_ar || education.location_en || '' },
           description: {
             en: education.description_en || '',
             ar: education.description_ar || education.description_en || '',
           },
-          coursework: { en: [], ar: [] },
+          coursework: { en: education.coursework_en || [], ar: education.coursework_ar || [] },
           order: education.display_order,
         }));
 
@@ -702,37 +696,38 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Deleted certificate', 'تم حذف شهادة', found?.name.en ?? id),
       }));
     },
-    upsertEducation: (edu) =>
+    upsertEducation: async (edu) => {
+      const asDate = (value: string) => {
+        if (!value.trim() || value === 'Present') return null;
+        if (/^\d{4}$/.test(value)) return `${value}-01-01`;
+        if (/^\d{4}-\d{2}$/.test(value)) return `${value}-01`;
+        return value;
+      };
+      const payload = {
+        institution: edu.institution.en.trim(), degree_en: edu.degree.en.trim(), degree_ar: edu.degree.ar.trim(),
+        description_en: edu.description.en, description_ar: edu.description.ar,
+        major_en: edu.major.en, major_ar: edu.major.ar, location_en: edu.location.en, location_ar: edu.location.ar,
+        coursework_en: edu.coursework.en, coursework_ar: edu.coursework.ar,
+        start_date: asDate(edu.startDate), end_date: asDate(edu.endDate),
+        is_current: !edu.endDate.trim() || edu.endDate === 'Present', display_order: edu.order,
+      };
+      const isExisting = /^\d+$/.test(edu.id);
+      const saved = await apiMutation<{ id: number; start_date: string; end_date: string | null; is_current: boolean }>(
+        isExisting ? `/education/${edu.id}/` : '/education/', isExisting ? 'PATCH' : 'POST', payload
+      );
+      const persisted = { ...edu, id: String(saved.id), startDate: saved.start_date.slice(0, 4), endDate: saved.is_current ? 'Present' : saved.end_date?.slice(0, 4) ?? '' };
       setState((s) => {
-        const exists = s.education.some((e) => e.id === edu.id);
-        const education = exists
-          ? s.education.map((e) => (e.id === edu.id ? edu : e))
-          : [...s.education, edu];
-        return {
-          ...s,
-          education,
-          activity: pushActivity(
-            s.activity,
-            exists ? 'Updated education entry' : 'Added education entry',
-            exists ? 'تم تعديل سجل التعليم' : 'تمت إضافة سجل تعليم',
-            edu.institution.en
-          ),
-        };
-      }),
-    deleteEducation: (id) =>
-      setState((s) => {
-        const found = s.education.find((e) => e.id === id);
-        return {
-          ...s,
-          education: s.education.filter((e) => e.id !== id),
-          activity: pushActivity(
-            s.activity,
-            'Deleted education entry',
-            'تم حذف سجل تعليم',
-            found?.institution.en ?? id
-          ),
-        };
-      }),
+        const exists = s.education.some((item) => item.id === edu.id || item.id === persisted.id);
+        return { ...s, education: exists ? s.education.map((item) => item.id === edu.id || item.id === persisted.id ? persisted : item) : [...s.education, persisted],
+          activity: pushActivity(s.activity, exists ? 'Updated education entry' : 'Added education entry', exists ? 'تم تعديل سجل التعليم' : 'تمت إضافة سجل تعليم', edu.institution.en) };
+      });
+    },
+    deleteEducation: async (id) => {
+      const found = state.education.find((item) => item.id === id);
+      if (/^\d+$/.test(id)) await apiMutation<unknown>(`/education/${id}/`, 'DELETE');
+      setState((s) => ({ ...s, education: s.education.filter((item) => item.id !== id),
+        activity: pushActivity(s.activity, 'Deleted education entry', 'تم حذف سجل التعليم', found?.institution.en ?? id) }));
+    },
     addMedia: (asset) =>
       setState((s) => ({
         ...s,

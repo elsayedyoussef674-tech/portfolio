@@ -14,6 +14,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
   const [courseInputEn, setCourseInputEn] = useState('');
   const [courseInputAr, setCourseInputAr] = useState('');
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!editing) return;
@@ -43,7 +44,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
     setError('');
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.institution.en.trim()) {
       setError(
@@ -51,7 +52,9 @@ export function AdminEducation({ lang }: AdminEducationProps) {
       );
       return;
     }
-    upsertEducation({
+    setIsSaving(true);
+    try {
+      await upsertEducation({
       ...editing,
       institution: {
         en: editing.institution.en.trim(),
@@ -77,9 +80,14 @@ export function AdminEducation({ lang }: AdminEducationProps) {
         en: courseInputEn.split(',').map((s) => s.trim()).filter(Boolean),
         ar: courseInputAr.split(',').map((s) => s.trim()).filter(Boolean),
       },
-    });
-    setEditing(null);
-    setError('');
+      });
+      setEditing(null);
+      setError('');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save education.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -153,7 +161,10 @@ export function AdminEducation({ lang }: AdminEducationProps) {
                 <button
                   type="button"
                   aria-label={lang === 'en' ? `Delete ${item.institution.en}` : `حذف ${item.institution.ar}`}
-                  onClick={() => deleteEducation(item.id)}
+                  onClick={async () => {
+                    try { await deleteEducation(item.id); setError(''); }
+                    catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : 'Could not delete education.'); }
+                  }}
                   className="p-2 border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -404,6 +415,7 @@ export function AdminEducation({ lang }: AdminEducationProps) {
               </button>
               <button
                 type="submit"
+                disabled={isSaving}
                 className="px-5 py-2 text-[13px] font-semibold cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ye-accent)',

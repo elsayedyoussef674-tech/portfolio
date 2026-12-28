@@ -51,6 +51,26 @@ class Profile(models.Model):
         return self.full_name
 
 
+class MediaAsset(models.Model):
+    class Folder(models.TextChoices):
+        PORTRAITS = "portraits", "Portraits"
+        PROJECTS = "projects", "Projects"
+        CERTIFICATES = "certificates", "Certificates"
+
+    name = models.CharField(max_length=255)
+    file = models.ImageField(upload_to="media-library/%Y/%m/")
+    content_type = models.CharField(max_length=100)
+    size_bytes = models.PositiveBigIntegerField()
+    folder = models.CharField(max_length=20, choices=Folder.choices, default=Folder.PROJECTS)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def __str__(self):
+        return self.name
+
+
 class ProjectCategory(models.Model):
     name_en = models.CharField(max_length=100)
     name_ar = models.CharField(max_length=100, blank=True)

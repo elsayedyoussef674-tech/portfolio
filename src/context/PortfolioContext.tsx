@@ -38,8 +38,8 @@ interface PortfolioContextValue extends PortfolioStoreState {
   upsertProject: (project: ProjectItem) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   toggleProjectFeatured: (id: string) => Promise<void>;
-  upsertSkill: (skill: SkillItem) => void;
-  deleteSkill: (id: string) => void;
+  upsertSkill: (skill: SkillItem) => Promise<void>;
+  deleteSkill: (id: string) => Promise<void>;
   upsertCertificate: (cert: CertificateItem) => void;
   deleteCertificate: (id: string) => void;
   upsertEducation: (edu: EducationItem) => void;
@@ -623,37 +623,49 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, found.featured ? 'Unfeatured project' : 'Featured project', found.featured ? 'إلغاء تمييز مشروع' : 'تمييز مشروع', found.title.en),
       }));
     },
-    upsertSkill: (skill) =>
+    upsertSkill: async (skill) => {
+      const categoryMap: Record<SkillItem['category'], string> = {
+        'Programming Languages': 'programming',
+        'Data Analysis': 'data_analysis',
+        Databases: 'databases',
+        'Data Visualization': 'data_visualization',
+        'AI & Machine Learning': 'ai_ml',
+        'Tools & Technologies': 'tools',
+      };
+      const payload = {
+        name_en: skill.name.trim(),
+        name_ar: '',
+        category: categoryMap[skill.category],
+        icon: skill.icon,
+        display_order: skill.order,
+      };
+      const isExisting = /^\d+$/.test(skill.id);
+      const saved = await apiMutation<{ id: number }>(
+        isExisting ? `/skills/${skill.id}/` : '/skills/',
+        isExisting ? 'PATCH' : 'POST',
+        payload
+      );
+      const persisted = { ...skill, id: String(saved.id) };
       setState((s) => {
-        const exists = s.skills.some((k) => k.id === skill.id);
-        const skills = exists
-          ? s.skills.map((k) => (k.id === skill.id ? skill : k))
-          : [...s.skills, skill];
+        const exists = s.skills.some((item) => item.id === skill.id || item.id === persisted.id);
         return {
           ...s,
-          skills,
-          activity: pushActivity(
-            s.activity,
-            exists ? 'Updated skill' : 'Added skill',
-            exists ? 'تم تعديل مهارة' : 'تمت إضافة مهارة',
-            skill.name
-          ),
+          skills: exists
+            ? s.skills.map((item) => item.id === skill.id || item.id === persisted.id ? persisted : item)
+            : [...s.skills, persisted],
+          activity: pushActivity(s.activity, exists ? 'Updated skill' : 'Added skill', exists ? 'تم تعديل مهارة' : 'تمت إضافة مهارة', skill.name),
         };
-      }),
-    deleteSkill: (id) =>
-      setState((s) => {
-        const found = s.skills.find((k) => k.id === id);
-        return {
-          ...s,
-          skills: s.skills.filter((k) => k.id !== id),
-          activity: pushActivity(
-            s.activity,
-            'Deleted skill',
-            'تم حذف مهارة',
-            found?.name ?? id
-          ),
-        };
-      }),
+      });
+    },
+    deleteSkill: async (id) => {
+      const found = state.skills.find((skill) => skill.id === id);
+      if (/^\d+$/.test(id)) await apiMutation<unknown>(`/skills/${id}/`, 'DELETE');
+      setState((s) => ({
+        ...s,
+        skills: s.skills.filter((skill) => skill.id !== id),
+        activity: pushActivity(s.activity, 'Deleted skill', 'تم حذف مهارة', found?.name ?? id),
+      }));
+    },
     upsertCertificate: (cert) =>
       setState((s) => {
         const exists = s.certificates.some((c) => c.id === cert.id);

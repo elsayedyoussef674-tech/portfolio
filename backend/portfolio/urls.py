@@ -12,6 +12,8 @@ from .views import (
     EducationListView,
     EducationDetailView,
     ContactMessageCreateView,
+    AdminContactMessageListView,
+    AdminContactMessageDetailView,
     MediaAssetListView,
     MediaAssetDetailView,
     csrf_cookie,
@@ -49,4 +51,6 @@ urlpatterns = [
     path("media/<int:pk>/", MediaAssetDetailView.as_view(), name="media-detail"),
 
     path("contact/", ContactMessageCreateView.as_view(), name="contact"),
+    path("admin/messages/", AdminContactMessageListView.as_view(), name="admin-messages"),
+    path("admin/messages/<int:pk>/", AdminContactMessageDetailView.as_view(), name="admin-message-detail"),
 ]

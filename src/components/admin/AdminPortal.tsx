@@ -31,6 +31,7 @@ import { AdminEducation } from './AdminEducation';
 import { AdminProfile } from './AdminProfile';
 import { AdminMedia } from './AdminMedia';
 import { AdminSettings } from './AdminSettings';
+import { adminLogout, getAdminSession } from '../../services/api';
 
 interface AdminPortalProps {
   theme: ThemeMode;
@@ -50,11 +51,30 @@ export function AdminPortal({
   const { profile, activity } = usePortfolio();
   const isRtl = lang === 'ar';
   const [signedIn, setSignedIn] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [section, setSection] = useState<AdminSection>('overview');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAdminSession()
+      .then((session) => { if (active) setSignedIn(session.authenticated); })
+      .catch(() => { if (active) setSignedIn(false); })
+      .finally(() => { if (active) setAuthChecking(false); });
+    return () => { active = false; };
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await adminLogout();
+    } catch (error) {
+      console.error('Sign out failed:', error);
+    }
+    setSignedIn(false);
+  };
 
   useEffect(() => {
     if (!mobileSidebarOpen) return;
@@ -82,6 +102,10 @@ export function AdminPortal({
       window.removeEventListener('keydown', onKey);
     };
   }, [notifOpen]);
+
+  if (authChecking) {
+    return <div className="min-h-screen flex items-center justify-center bg-[var(--ye-bg)] text-[var(--ye-muted)]">{lang === 'en' ? 'Checking admin session...' : 'جارٍ التحقق من جلسة الإدارة...'}</div>;
+  }
 
   if (!signedIn) {
     return (
@@ -226,11 +250,11 @@ export function AdminPortal({
 
             <button
               type="button"
-              onClick={() => setSignedIn(false)}
+              onClick={handleSignOut}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ye-muted)] hover:text-rose-500 transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>{lang === 'en' ? 'Sign Out (Preview)' : 'تسجيل الخروج'}</span>
+              <span>{lang === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
             </button>
           </div>
         </div>

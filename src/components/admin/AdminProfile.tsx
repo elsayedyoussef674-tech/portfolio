@@ -13,6 +13,8 @@ export function AdminProfile({ lang }: AdminProfileProps) {
   const [draft, setDraft] = useState(profile);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
     };
   }, []);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!draft.fullName.en.trim()) {
@@ -52,15 +54,18 @@ export function AdminProfile({ lang }: AdminProfileProps) {
       );
       return;
     }
-    updateProfile({
-      ...draft,
-      email: draft.email.trim(),
-      githubUrl: draft.githubUrl.trim(),
-      linkedinUrl: draft.linkedinUrl.trim(),
-    });
-    setSaved(true);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setSaved(false), 2600);
+    setIsSaving(true);
+    try {
+      await updateProfile({ ...draft, email: draft.email.trim(), githubUrl: draft.githubUrl.trim(), linkedinUrl: draft.linkedinUrl.trim() }, imageFile);
+      setImageFile(null);
+      setSaved(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setSaved(false), 2600);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save profile.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,6 +78,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
       return;
     }
     setError('');
+    setImageFile(file);
     setDraft({ ...draft, profileImage: URL.createObjectURL(file) });
   };
 
@@ -92,13 +98,14 @@ export function AdminProfile({ lang }: AdminProfileProps) {
 
         <button
           type="submit"
+          disabled={isSaving}
           className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto"
           style={{
             backgroundColor: 'var(--ye-accent)',
             color: 'var(--ye-accent-ink)',
           }}
         >
-          {lang === 'en' ? 'Save Changes' : 'حفظ التغييرات'}
+          {isSaving ? (lang === 'en' ? 'Saving...' : 'جارٍ الحفظ...') : (lang === 'en' ? 'Save Changes' : 'حفظ التغييرات')}
         </button>
       </div>
 
@@ -145,8 +152,8 @@ export function AdminProfile({ lang }: AdminProfileProps) {
             </label>
             <p className="text-[11px] text-[var(--ye-muted)]">
               {lang === 'en'
-                ? 'JPG/PNG/WebP up to 5 MB (preview applies for current session).'
-                : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت (معاينة للجلسة الحالية فقط).'}
+                ? 'JPG/PNG/WebP up to 5 MB; uploaded and stored on the server.'
+                : 'JPG/PNG/WebP بحد أقصى 5 ميجابايت؛ يتم رفع الصورة وحفظها على الخادم.'}
             </p>
           </div>
         </div>

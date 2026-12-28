@@ -178,6 +178,13 @@ class Education(models.Model):
     description_en = models.TextField(blank=True)
     description_ar = models.TextField(blank=True)
 
+    major_en = models.CharField(max_length=200, blank=True)
+    major_ar = models.CharField(max_length=200, blank=True)
+    location_en = models.CharField(max_length=200, blank=True)
+    location_ar = models.CharField(max_length=200, blank=True)
+    coursework_en = models.JSONField(default=list, blank=True)
+    coursework_ar = models.JSONField(default=list, blank=True)
+
     start_date = models.DateField()
     end_date = models.DateField(blank=True, null=True)
 

@@ -52,6 +52,14 @@ export function AdminEducation({ lang }: AdminEducationProps) {
       );
       return;
     }
+    if (!/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(editing.startDate.trim())) {
+      setError(lang === 'en' ? 'Enter the start date as YYYY or YYYY-MM-DD.' : 'أدخل تاريخ البداية بصيغة YYYY أو YYYY-MM-DD.');
+      return;
+    }
+    if (editing.endDate.trim() && editing.endDate !== 'Present' && !/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(editing.endDate.trim())) {
+      setError(lang === 'en' ? 'Enter the end date as YYYY or YYYY-MM-DD.' : 'أدخل تاريخ النهاية بصيغة YYYY أو YYYY-MM-DD.');
+      return;
+    }
     setIsSaving(true);
     try {
       await upsertEducation({

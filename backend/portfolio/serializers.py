@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from rest_framework import serializers
 
 from .models import (
@@ -76,8 +78,12 @@ class ProjectSerializer(serializers.ModelSerializer):
             ):
                 raise serializers.ValidationError({field: "Expected a list of strings."})
         for url in attrs.get("gallery", []):
-            if not url.startswith(("https://", "http://", "/")) or url.startswith("//"):
-                raise serializers.ValidationError({"gallery": "Invalid image URL."})
+            parsed = urlsplit(url)
+            is_absolute = parsed.scheme in ("http", "https") and bool(parsed.netloc)
+            is_local = not parsed.scheme and not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//")
+            image_extensions = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+            if not (is_absolute or is_local) or not parsed.path.lower().endswith(image_extensions):
+                raise serializers.ValidationError({"gallery": "Gallery entries must be safe image URLs."})
         return attrs
 
     def update(self, instance, validated_data):

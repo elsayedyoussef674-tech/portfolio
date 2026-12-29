@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, X } from 'lucide-react';
-import { CATEGORY_LABELS } from '../../data/portfolioData';
+import { categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl, isSafeImageSrc } from '../../utils/validation';
@@ -93,7 +93,7 @@ export function ProjectDetailsPage({
         <header className="space-y-6 mb-12">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--ye-muted)]">
             <span className="font-semibold text-[var(--ye-accent)]">
-              {CATEGORY_LABELS[project.category][lang]}
+              {categoryLabel(project.category, lang)}
             </span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{project.year}</span>
@@ -211,7 +211,7 @@ export function ProjectDetailsPage({
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ye-accent)]">
                 {lang === 'en' ? 'Category' : 'التصنيف'}
               </h3>
-              <p className="text-[14px]">{CATEGORY_LABELS[project.category][lang]}</p>
+              <p className="text-[14px]">{categoryLabel(project.category, lang)}</p>
             </div>
 
             <div className="space-y-1.5 pt-4 border-t border-[var(--ye-border)]">
@@ -344,7 +344,7 @@ export function ProjectDetailsPage({
                     />
                   </div>
                   <div className="text-[12px] text-[var(--ye-accent)] font-semibold">
-                    {CATEGORY_LABELS[rel.category][lang]}
+                    {categoryLabel(rel.category, lang)}
                   </div>
                   <h3 className="text-[19px] font-bold group-hover:text-[var(--ye-accent)] transition-colors">
                     {rel.title[lang]}

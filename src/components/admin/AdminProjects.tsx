@@ -16,6 +16,7 @@ import {
 } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { apiRequest } from '../../services/api';
 import { isSafeHttpUrl, isSafeImageSrc, slugify, validateImageFile } from '../../utils/validation';
 
 interface AdminProjectsProps {
@@ -150,6 +151,21 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   const { projects, upsertProject, deleteProject, toggleProjectFeatured } = usePortfolio();
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState<ProjectCategory | 'ALL'>('ALL');
+  const [categoryOptions, setCategoryOptions] = useState<Array<{ name_en: string; name_ar: string }>>([]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<Array<{ id: number; name_en: string; name_ar: string }>>('/categories/')
+      .then((items) => { if (active) setCategoryOptions(items); })
+      .catch((error: unknown) => console.warn('Could not load project categories.', error));
+    return () => { active = false; };
+  }, []);
+
+  const categoryLabel = (name: string) => {
+    const item = categoryOptions.find((category) => category.name_en === name);
+    if (item) return lang === 'ar' && item.name_ar ? item.name_ar : item.name_en;
+    return CATEGORY_LABELS[name as ProjectCategory]?.[lang] ?? name;
+  };
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   const [editing, setEditing] = useState<ProjectItem | null>(null);
@@ -439,7 +455,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                     </div>
                   </td>
                   <td className="py-3.5 px-4 text-[var(--ye-muted)] whitespace-nowrap">
-                    {CATEGORY_LABELS[project.category][lang]}
+                    {categoryLabel(project.category)}
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <span

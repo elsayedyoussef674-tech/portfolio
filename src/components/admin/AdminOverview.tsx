@@ -12,6 +12,7 @@ export type AdminSection =
   | 'education'
   | 'profile'
   | 'media'
+  | 'messages'
   | 'settings';
 
 interface AdminOverviewProps {

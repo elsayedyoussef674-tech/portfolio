@@ -65,7 +65,12 @@ export function AdminPortal({
   useEffect(() => {
     let active = true;
     getAdminSession()
-      .then((session) => { if (active) setSignedIn(session.authenticated); })
+      .then((session) => {
+        if (active) {
+          setSignedIn(session.authenticated);
+          if (session.authenticated) window.dispatchEvent(new Event('portfolio:refresh-media'));
+        }
+      })
       .catch(() => { if (active) setSignedIn(false); })
       .finally(() => { if (active) setAuthChecking(false); });
     return () => { active = false; };
@@ -118,7 +123,7 @@ export function AdminPortal({
         lang={lang}
         onToggleTheme={onToggleTheme}
         onSelectLang={onSelectLang}
-        onLoginSuccess={() => { setSignedIn(true); window.dispatchEvent(new Event('portfolio:refresh-projects')); }}
+        onLoginSuccess={() => { setSignedIn(true); window.dispatchEvent(new Event('portfolio:refresh-projects')); window.dispatchEvent(new Event('portfolio:refresh-media')); }}
         onBackToSite={onExitAdmin}
       />
     );

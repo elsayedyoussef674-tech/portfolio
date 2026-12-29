@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Search, Trash2, Upload } from 'lucide-react';
 import { MediaAsset } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
@@ -10,12 +10,16 @@ interface AdminMediaProps {
 }
 
 export function AdminMedia({ lang }: AdminMediaProps) {
-  const { media, addMedia, deleteMedia } = usePortfolio();
+  const { media, loading, errors, addMedia, deleteMedia } = usePortfolio();
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState<'all' | MediaAsset['folder']>('all');
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [folderForUpload, setFolderForUpload] = useState<MediaAsset['folder']>('projects');
+
+  useEffect(() => {
+    window.dispatchEvent(new Event('portfolio:refresh-media'));
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -77,13 +81,13 @@ export function AdminMedia({ lang }: AdminMediaProps) {
         </label>
       </div>
 
-      {error && (
+      {(error || errors.media) && (
         <div
           role="alert"
           className="flex items-center gap-2.5 px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+          <span>{error || errors.media}</span>
         </div>
       )}
 
@@ -120,7 +124,11 @@ export function AdminMedia({ lang }: AdminMediaProps) {
         </select>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading.media ? (
+        <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)] text-[14px]">
+          {lang === 'en' ? 'Loading media library...' : 'جارٍ تحميل مكتبة الوسائط...'}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)] space-y-2">
           <p className="text-[15px] font-semibold text-[var(--ye-text)]">
             {lang === 'en' ? 'No media assets found.' : 'لم يتم العثور على ملفات وسائط.'}

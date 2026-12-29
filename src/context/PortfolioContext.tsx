@@ -499,7 +499,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Load media library assets from Django while retaining bundled examples as a fallback.
+  // Load media library assets from Django when requested (e.g. admin sign-in or Media view).
   useEffect(() => {
     let isActive = true;
 
@@ -513,25 +513,33 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       uploaded_at: string;
     };
 
-    const loadMedia = () => apiRequest<ApiMediaAsset[]>('/media/')
-      .then((assets) => {
-        if (!isActive || !Array.isArray(assets) || assets.length === 0) return;
-        setState((current) => ({
-          ...current,
-          media: assets.map((asset) => ({
-            id: String(asset.id),
-            name: asset.name,
-            url: asset.url,
-            type: asset.content_type,
-            sizeBytes: asset.size_bytes,
-            uploadedAt: asset.uploaded_at.slice(0, 10),
-            folder: asset.folder,
-          })),
-        }));
-      })
-      .catch((error: unknown) => {
-        console.warn('Could not load media library from Django API; using local data.', error);
-      });
+    const loadMedia = () => {
+      setResourceLoading('media', true);
+      return apiRequest<ApiMediaAsset[]>('/media/')
+        .then((assets) => {
+          if (!isActive || !Array.isArray(assets)) return;
+          setState((current) => ({
+            ...current,
+            media: assets.map((asset) => ({
+              id: String(asset.id),
+              name: asset.name,
+              url: asset.url,
+              type: asset.content_type,
+              sizeBytes: asset.size_bytes,
+              uploadedAt: asset.uploaded_at.slice(0, 10),
+              folder: asset.folder,
+            })),
+          }));
+          setResourceError('media', null);
+        })
+        .catch((error: unknown) => {
+          if (!isActive) return;
+          setResourceError('media', error instanceof Error ? error.message : 'Could not load media library.');
+        })
+        .finally(() => {
+          if (isActive) setResourceLoading('media', false);
+        });
+    };
     const refreshMedia = () => { void loadMedia(); };
     window.addEventListener('portfolio:refresh-media', refreshMedia);
 

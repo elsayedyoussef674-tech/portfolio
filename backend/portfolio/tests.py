@@ -86,7 +86,9 @@ class SecurityAndRegressionTests(TestCase):
     def test_media_library_is_admin_only(self):
         self.assertEqual(self.client.get("/api/media/").status_code, 403)
         self.authenticate_admin()
-        self.assertEqual(self.client.get("/api/media/").status_code, 200)
+        response = self.client.get("/api/media/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
 
     def test_category_delete_with_projects_returns_400(self):
         self.authenticate_admin()

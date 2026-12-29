@@ -46,13 +46,23 @@ class ProjectSerializer(serializers.ModelSerializer):
         required=False,
     )
 
+    remove_thumbnail = serializers.BooleanField(write_only=True, required=False, default=False)
+
     def update(self, instance, validated_data):
+        remove_thumbnail = validated_data.pop("remove_thumbnail", False)
         old_thumbnail = instance.thumbnail
         old_cover_image = instance.cover_image
+        replacing_thumbnail = "thumbnail" in validated_data
         updated = super().update(instance, validated_data)
 
-        if old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
+        if remove_thumbnail and not replacing_thumbnail:
+            if old_thumbnail:
+                old_thumbnail.delete(save=False)
+            updated.thumbnail = None
+            updated.save(update_fields=["thumbnail"])
+        elif old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
             old_thumbnail.delete(save=False)
+
         if old_cover_image and old_cover_image.name != updated.cover_image.name:
             old_cover_image.delete(save=False)
 

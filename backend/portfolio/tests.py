@@ -131,3 +131,32 @@ class SecurityAndRegressionTests(TestCase):
         invalid = SimpleUploadedFile("resume.pdf", b"not a pdf", content_type="application/pdf")
         response = self.client.patch("/api/profile/", {"resume": invalid}, format="multipart")
         self.assertEqual(response.status_code, 400)
+
+    def test_django_admin_login_is_rate_limited(self):
+        get_statuses = [self.client.get("/admin/login/").status_code for _ in range(10)]
+        self.assertEqual(set(get_statuses), {200})
+
+        payload = {"username": "unknown", "password": "wrong"}
+        statuses = [
+            self.client.post("/admin/login/", payload).status_code
+            for _ in range(6)
+        ]
+        self.assertEqual(statuses, [200, 200, 200, 200, 200, 429])
+
+    def test_remove_main_image_also_clears_cover(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Analytics", slug="analytics")
+        project = Project.objects.create(
+            title_en="Churn",
+            slug="churn",
+            category=category,
+            cover_image="projects/covers/none.png",
+        )
+        response = self.client.patch(
+            "/api/projects/churn/",
+            {"remove_thumbnail": "true"},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200)
+        project.refresh_from_db()
+        self.assertFalse(project.cover_image)

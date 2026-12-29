@@ -387,9 +387,9 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
           className="px-3.5 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13px]"
         >
           <option value="ALL">{lang === 'en' ? 'All Categories' : 'كل التصنيفات'}</option>
-          {PROJECT_CATEGORIES.map((cat) => (
+          {(categoryOptions.length ? categoryOptions.map((item) => item.name_en) : PROJECT_CATEGORIES).map((cat) => (
             <option key={cat} value={cat}>
-              {CATEGORY_LABELS[cat][lang]}
+              {categoryLabel(cat)}
             </option>
           ))}
         </select>
@@ -599,9 +599,9 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                       }
                       className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px]"
                     >
-                      {PROJECT_CATEGORIES.map((c) => (
+                      {(categoryOptions.length ? categoryOptions.map((item) => item.name_en) : PROJECT_CATEGORIES).map((c) => (
                         <option key={c} value={c}>
-                          {CATEGORY_LABELS[c][lang]}
+                          {categoryLabel(c)}
                         </option>
                       ))}
                     </select>

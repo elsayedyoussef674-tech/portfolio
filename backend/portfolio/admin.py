@@ -74,7 +74,7 @@ class EducationAdmin(admin.ModelAdmin):
     )
 
     list_filter = ("is_current",)
-    search_fields = ("institution", "degree_en", "degree_ar")
+    search_fields = ("institution", "institution_ar", "degree_en", "degree_ar")
     ordering = ("display_order", "-start_date")
 
 

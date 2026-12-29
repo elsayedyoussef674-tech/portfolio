@@ -217,6 +217,7 @@ class Certificate(models.Model):
 
 class Education(models.Model):
     institution = models.CharField(max_length=200)
+    institution_ar = models.CharField(max_length=200, blank=True, default="")
     degree_en = models.CharField(max_length=200)
     degree_ar = models.CharField(max_length=200, blank=True)
 

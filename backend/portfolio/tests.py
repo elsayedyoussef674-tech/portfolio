@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile, SiteSettings
+from .models import Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings
 
 
 @override_settings(
@@ -245,3 +245,28 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(public_after.data["default_language"], "ar")
         self.assertEqual(public_after.data["default_theme"], "light")
         self.assertEqual(public_after.data["meta_description"], "Custom description")
+
+    def test_education_persists_arabic_institution(self):
+        self.authenticate_admin()
+        created = self.client.post(
+            "/api/education/",
+            {
+                "institution": "Alexandria National University",
+                "institution_ar": "جامعة الإسكندرية الأهلية",
+                "degree_en": "B.Sc. Computer Science",
+                "degree_ar": "بكالوريوس علوم الحاسوب",
+                "start_date": "2024-09-01",
+                "is_current": True,
+                "display_order": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["institution_ar"], "جامعة الإسكندرية الأهلية")
+        edu = Education.objects.get(pk=created.data["id"])
+        self.assertEqual(edu.institution_ar, "جامعة الإسكندرية الأهلية")
+
+        self.client.force_authenticate(None)
+        listed = self.client.get("/api/education/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.data[0]["institution_ar"], "جامعة الإسكندرية الأهلية")

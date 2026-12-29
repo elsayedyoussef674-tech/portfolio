@@ -414,7 +414,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     let isActive = true;
 
     type ApiEducation = {
-      id: number; institution: string; degree_en: string; degree_ar: string;
+      id: number; institution: string; institution_ar: string; degree_en: string; degree_ar: string;
       major_en: string; major_ar: string; location_en: string; location_ar: string;
       coursework_en: string[]; coursework_ar: string[]; description_en: string; description_ar: string;
       start_date: string; end_date: string | null; is_current: boolean; display_order: number;
@@ -431,7 +431,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           id: String(education.id),
           institution: {
             en: education.institution,
-            ar: education.institution,
+            ar: education.institution_ar || education.institution,
           },
           degree: {
             en: education.degree_en,
@@ -836,7 +836,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         return value;
       };
       const payload = {
-        institution: edu.institution.en.trim(), degree_en: edu.degree.en.trim(), degree_ar: edu.degree.ar.trim(),
+        institution: edu.institution.en.trim(), institution_ar: edu.institution.ar.trim(),
+        degree_en: edu.degree.en.trim(), degree_ar: edu.degree.ar.trim(),
         description_en: edu.description.en, description_ar: edu.description.ar,
         major_en: edu.major.en, major_ar: edu.major.ar, location_en: edu.location.en, location_ar: edu.location.ar,
         coursework_en: edu.coursework.en, coursework_ar: edu.coursework.ar,

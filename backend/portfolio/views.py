@@ -43,6 +43,11 @@ class IsAdminOrReadOnly(BasePermission):
         )
 
 
+class IsAdminUserOnly(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser))
+
+
 class ProfileDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
     permission_classes = [IsAdminOrReadOnly]
@@ -186,11 +191,6 @@ class ContactMessageCreateView(generics.CreateAPIView):
     serializer_class = ContactCreateSerializer
     throttle_classes = [ContactRateThrottle]
     permission_classes = [AllowAny]
-
-
-class IsAdminUserOnly(BasePermission):
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser))
 
 
 class AdminContactMessageListView(generics.ListAPIView):

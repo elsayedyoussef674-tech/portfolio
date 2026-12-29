@@ -130,6 +130,18 @@ class Project(models.Model):
 
     description_en = models.TextField(blank=True)
     description_ar = models.TextField(blank=True)
+    problem_statement_en = models.TextField(blank=True)
+    problem_statement_ar = models.TextField(blank=True)
+    goals_en = models.JSONField(default=list, blank=True)
+    goals_ar = models.JSONField(default=list, blank=True)
+    implementation_details_en = models.TextField(blank=True)
+    implementation_details_ar = models.TextField(blank=True)
+    features_en = models.JSONField(default=list, blank=True)
+    features_ar = models.JSONField(default=list, blank=True)
+    results_en = models.JSONField(default=list, blank=True)
+    results_ar = models.JSONField(default=list, blank=True)
+    year = models.CharField(max_length=4, blank=True, default="")
+    gallery = models.JSONField(default=list, blank=True)
 
     category = models.ForeignKey(
         ProjectCategory,

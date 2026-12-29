@@ -3,6 +3,7 @@ import { ExternalLink, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { CertificateItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isValidYearOrDateInput } from '../../utils/dates';
 import { isSafeHttpUrl, validateImageFile } from '../../utils/validation';
 
 interface AdminCertificatesProps {
@@ -46,6 +47,14 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
         lang === 'en'
           ? 'Certificate name and organization are required.'
           : 'اسم الشهادة والجهة المانحة مطلوبان.'
+      );
+      return;
+    }
+    if (editing.issueDate.trim() && !isValidYearOrDateInput(editing.issueDate)) {
+      setError(
+        lang === 'en'
+          ? 'Enter the issue date as YYYY or YYYY-MM-DD.'
+          : 'أدخل تاريخ الإصدار بصيغة YYYY أو YYYY-MM-DD.'
       );
       return;
     }

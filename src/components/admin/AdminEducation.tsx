@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { EducationItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { isValidYearOrDateInput } from '../../utils/dates';
 
 interface AdminEducationProps {
   lang: LangMode;
@@ -52,11 +53,11 @@ export function AdminEducation({ lang }: AdminEducationProps) {
       );
       return;
     }
-    if (!/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(editing.startDate.trim())) {
+    if (!isValidYearOrDateInput(editing.startDate)) {
       setError(lang === 'en' ? 'Enter the start date as YYYY or YYYY-MM-DD.' : 'أدخل تاريخ البداية بصيغة YYYY أو YYYY-MM-DD.');
       return;
     }
-    if (editing.endDate.trim() && editing.endDate !== 'Present' && !/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(editing.endDate.trim())) {
+    if (editing.endDate.trim() && editing.endDate !== 'Present' && !isValidYearOrDateInput(editing.endDate)) {
       setError(lang === 'en' ? 'Enter the end date as YYYY or YYYY-MM-DD.' : 'أدخل تاريخ النهاية بصيغة YYYY أو YYYY-MM-DD.');
       return;
     }

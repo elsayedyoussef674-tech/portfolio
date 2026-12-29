@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityEntry,
   CertificateItem,
@@ -18,6 +18,7 @@ import {
   SiteSettings,
   SkillItem,
 } from '../data/portfolioData';
+import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { isSafeImageSrc } from '../utils/validation';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
@@ -214,6 +215,9 @@ function loadState(): PortfolioStoreState {
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PortfolioStoreState>(() => loadState());
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const apiDatesRef = useRef<
+    Record<string, { startDate?: string; endDate?: string | null; issueDate?: string | null }>
+  >({});
 
   // Load site settings from Django API on startup.
   useEffect(() => {
@@ -382,19 +386,22 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       .then((apiCertificates) => {
         if (!isActive || !Array.isArray(apiCertificates)) return;
 
-        const mappedCertificates: CertificateItem[] = apiCertificates.map((certificate) => ({
-          id: String(certificate.id),
-          name: {
-            en: certificate.title_en,
-            ar: certificate.title_ar || certificate.title_en,
-          },
-          organization: certificate.issuer,
-          issueDate: certificate.issue_date || '',
-          credentialId: certificate.credential_id || '',
-          verificationUrl: certificate.credential_url || '',
-          image: mediaUrl(certificate.image, ''),
-          isSample: false,
-        }));
+        const mappedCertificates: CertificateItem[] = apiCertificates.map((certificate) => {
+          apiDatesRef.current[`cert:${certificate.id}`] = { issueDate: certificate.issue_date };
+          return {
+            id: String(certificate.id),
+            name: {
+              en: certificate.title_en,
+              ar: certificate.title_ar || certificate.title_en,
+            },
+            organization: certificate.issuer,
+            issueDate: displayYear(certificate.issue_date),
+            credentialId: certificate.credential_id || '',
+            verificationUrl: certificate.credential_url || '',
+            image: mediaUrl(certificate.image, ''),
+            isSample: false,
+          };
+        });
 
         setState((current) => ({
           ...current,
@@ -421,34 +428,37 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       start_date: string; end_date: string | null; is_current: boolean; display_order: number;
     };
 
-    const yearFromDate = (value: string | null | undefined) =>
-      value ? new Date(value).getUTCFullYear().toString() : '';
-
     apiRequest<ApiEducation[]>('/education/')
       .then((apiEducation) => {
         if (!isActive || !Array.isArray(apiEducation)) return;
 
-        const mappedEducation: EducationItem[] = apiEducation.map((education) => ({
-          id: String(education.id),
-          institution: {
-            en: education.institution,
-            ar: education.institution_ar || education.institution,
-          },
-          degree: {
-            en: education.degree_en,
-            ar: education.degree_ar || education.degree_en,
-          },
-          major: { en: education.major_en || '', ar: education.major_ar || education.major_en || '' },
-          startDate: yearFromDate(education.start_date),
-          endDate: education.is_current ? 'Present' : yearFromDate(education.end_date),
-          location: { en: education.location_en || '', ar: education.location_ar || education.location_en || '' },
-          description: {
-            en: education.description_en || '',
-            ar: education.description_ar || education.description_en || '',
-          },
-          coursework: { en: education.coursework_en || [], ar: education.coursework_ar || [] },
-          order: education.display_order,
-        }));
+        const mappedEducation: EducationItem[] = apiEducation.map((education) => {
+          apiDatesRef.current[`edu:${education.id}`] = {
+            startDate: education.start_date,
+            endDate: education.end_date,
+          };
+          return {
+            id: String(education.id),
+            institution: {
+              en: education.institution,
+              ar: education.institution_ar || education.institution,
+            },
+            degree: {
+              en: education.degree_en,
+              ar: education.degree_ar || education.degree_en,
+            },
+            major: { en: education.major_en || '', ar: education.major_ar || education.major_en || '' },
+            startDate: displayYear(education.start_date),
+            endDate: education.is_current ? 'Present' : displayYear(education.end_date),
+            location: { en: education.location_en || '', ar: education.location_ar || education.location_en || '' },
+            description: {
+              en: education.description_en || '',
+              ar: education.description_ar || education.description_en || '',
+            },
+            coursework: { en: education.coursework_en || [], ar: education.coursework_ar || [] },
+            order: education.display_order,
+          };
+        });
 
         setState((current) => ({
           ...current,
@@ -795,11 +805,13 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     },
     upsertCertificate: async (cert, imageFile) => {
       const isExisting = /^\d+$/.test(cert.id);
+      const originalIssueDate = isExisting ? apiDatesRef.current[`cert:${cert.id}`]?.issueDate : null;
+      const resolvedIssueDate = resolvePreservedDate(cert.issueDate, originalIssueDate) ?? '';
       const formData = new FormData();
       formData.append('title_en', cert.name.en.trim());
       formData.append('title_ar', cert.name.ar.trim());
       formData.append('issuer', cert.organization.trim());
-      formData.append('issue_date', /^\d{4}$/.test(cert.issueDate) ? `${cert.issueDate}-01-01` : /^\d{4}-\d{2}-\d{2}$/.test(cert.issueDate) ? cert.issueDate : '');
+      formData.append('issue_date', resolvedIssueDate);
       formData.append('credential_id', cert.credentialId.trim());
       formData.append('credential_url', cert.verificationUrl.trim());
       if (imageFile) formData.append('image', imageFile);
@@ -808,8 +820,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         isExisting ? 'PATCH' : 'POST',
         formData
       );
+      apiDatesRef.current[`cert:${saved.id}`] = { issueDate: saved.issue_date };
       const imageUrl = saved.image ? new URL(saved.image, API_ORIGIN).toString() : cert.image;
-      const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: saved.issue_date?.slice(0, 4) ?? '', credentialId: saved.credential_id ?? cert.credentialId.trim(), isSample: false };
+      const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: displayYear(saved.issue_date), credentialId: saved.credential_id ?? cert.credentialId.trim(), isSample: false };
       setState((s) => {
         const exists = s.certificates.some((item) => item.id === cert.id || item.id === persisted.id);
         return {
@@ -831,26 +844,26 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       }));
     },
     upsertEducation: async (edu) => {
-      const asDate = (value: string) => {
-        if (!value.trim() || value === 'Present') return null;
-        if (/^\d{4}$/.test(value)) return `${value}-01-01`;
-        if (/^\d{4}-\d{2}$/.test(value)) return `${value}-01`;
-        return value;
-      };
+      const isExisting = /^\d+$/.test(edu.id);
+      const originalDates = isExisting ? apiDatesRef.current[`edu:${edu.id}`] : undefined;
       const payload = {
         institution: edu.institution.en.trim(), institution_ar: edu.institution.ar.trim(),
         degree_en: edu.degree.en.trim(), degree_ar: edu.degree.ar.trim(),
         description_en: edu.description.en, description_ar: edu.description.ar,
         major_en: edu.major.en, major_ar: edu.major.ar, location_en: edu.location.en, location_ar: edu.location.ar,
         coursework_en: edu.coursework.en, coursework_ar: edu.coursework.ar,
-        start_date: asDate(edu.startDate), end_date: asDate(edu.endDate),
+        start_date: resolvePreservedDate(edu.startDate, originalDates?.startDate),
+        end_date: resolvePreservedDate(edu.endDate, originalDates?.endDate),
         is_current: !edu.endDate.trim() || edu.endDate === 'Present', display_order: edu.order,
       };
-      const isExisting = /^\d+$/.test(edu.id);
       const saved = await apiMutation<{ id: number; start_date: string; end_date: string | null; is_current: boolean }>(
         isExisting ? `/education/${edu.id}/` : '/education/', isExisting ? 'PATCH' : 'POST', payload
       );
-      const persisted = { ...edu, id: String(saved.id), startDate: saved.start_date.slice(0, 4), endDate: saved.is_current ? 'Present' : saved.end_date?.slice(0, 4) ?? '' };
+      apiDatesRef.current[`edu:${saved.id}`] = {
+        startDate: saved.start_date,
+        endDate: saved.end_date,
+      };
+      const persisted = { ...edu, id: String(saved.id), startDate: displayYear(saved.start_date), endDate: saved.is_current ? 'Present' : displayYear(saved.end_date) };
       setState((s) => {
         const exists = s.education.some((item) => item.id === edu.id || item.id === persisted.id);
         return { ...s, education: exists ? s.education.map((item) => item.id === edu.id || item.id === persisted.id ? persisted : item) : [...s.education, persisted],

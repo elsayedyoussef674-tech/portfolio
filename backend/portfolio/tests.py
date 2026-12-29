@@ -291,3 +291,37 @@ class SecurityAndRegressionTests(TestCase):
         listed = self.client.get("/api/certificates/")
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(listed.data[0]["credential_id"], "CRED-98765")
+
+    def test_partial_updates_preserve_education_and_certificate_dates(self):
+        self.authenticate_admin()
+        edu = Education.objects.create(
+            institution="ANU",
+            degree_en="B.Sc.",
+            start_date="2024-09-15",
+            end_date="2028-06-30",
+            is_current=False,
+        )
+        cert = Certificate.objects.create(
+            title_en="ML Cert",
+            issuer="Coursera",
+            issue_date="2025-05-20",
+        )
+
+        edu_patch = self.client.patch(
+            f"/api/education/{edu.pk}/",
+            {"degree_en": "B.Sc. Honors"},
+            format="json",
+        )
+        self.assertEqual(edu_patch.status_code, 200)
+        edu.refresh_from_db()
+        self.assertEqual(str(edu.start_date), "2024-09-15")
+        self.assertEqual(str(edu.end_date), "2028-06-30")
+
+        cert_patch = self.client.patch(
+            f"/api/certificates/{cert.pk}/",
+            {"credential_id": "NEW-123"},
+            format="json",
+        )
+        self.assertEqual(cert_patch.status_code, 200)
+        cert.refresh_from_db()
+        self.assertEqual(str(cert.issue_date), "2025-05-20")

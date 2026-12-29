@@ -19,7 +19,7 @@ import {
   SkillItem,
 } from '../data/portfolioData';
 import { isSafeImageSrc } from '../utils/validation';
-import { apiMutation, apiRequest, apiUpload } from '../services/api';
+import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
 const STORAGE_KEY = 'youssef_portfolio_cms_v1';
 
@@ -222,9 +222,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       goals_en: string[]; goals_ar: string[]; implementation_details_en: string; implementation_details_ar: string;
       features_en: string[]; features_ar: string[]; results_en: string[]; results_ar: string[];
       year: string; gallery: string[]; category: { name_en: string }; skills: Array<{ name_en: string }>;
-      thumbnail: string | null; github_url: string; demo_url: string; status: 'published' | 'draft'; is_featured: boolean;
+      thumbnail: string | null; cover_image: string | null; github_url: string; demo_url: string; status: 'published' | 'draft'; is_featured: boolean;
     };
-    const imageUrl = (value: string | null | undefined) => value ? new URL(value, 'http://127.0.0.1:8000').toString() : '';
+    const imageUrl = (value: string | null | undefined) => value ? new URL(value, API_ORIGIN).toString() : '';
     const loadProjects = async () => {
       try {
         const records = await apiRequest<ApiProject[]>('/projects/');
@@ -245,7 +245,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           results: { en: item.results_en || [], ar: item.results_ar || [] },
           category: (item.category?.name_en || 'Data Analysis') as ProjectCategory,
           technologies: (item.skills || []).map((skill) => skill.name_en),
-          image: imageUrl(item.thumbnail), gallery: (item.gallery || []).map((url) => imageUrl(url)),
+          image: imageUrl(item.thumbnail || item.cover_image), gallery: (item.gallery || []).map((url) => imageUrl(url)),
           githubUrl: item.github_url || '', liveDemoUrl: item.demo_url || '',
           featured: item.is_featured, status: item.status, year: item.year || '', isSample: false,
         }));
@@ -501,7 +501,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               ar: apiProfile.location_ar || current.profile.location.ar,
             },
             profileImage: apiProfile.profile_image
-              ? new URL(apiProfile.profile_image, 'http://127.0.0.1:8000').toString()
+              ? new URL(apiProfile.profile_image, API_ORIGIN).toString()
               : current.profile.profileImage,
             email: apiProfile.email || current.profile.email,
             githubUrl: apiProfile.github_url || current.profile.githubUrl,
@@ -511,95 +511,6 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((error: unknown) => {
         console.warn('Could not load profile from Django API; using local data.', error);
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
-  // Load published projects from Django when the API has saved records.
-  // Keep the existing sample projects as a fallback while the database is empty or offline.
-  useEffect(() => {
-    let isActive = true;
-
-    type ApiProject = {
-      id: number;
-      title_en: string;
-      title_ar: string;
-      slug: string;
-      summary_en: string;
-      summary_ar: string;
-      description_en: string;
-      description_ar: string;
-      category: { name_en: string; name_ar: string; slug: string };
-      skills: Array<{ name_en: string }>;
-      thumbnail: string | null;
-      cover_image: string | null;
-      github_url: string;
-      demo_url: string;
-      status: 'published' | 'draft';
-      is_featured: boolean;
-      created_at: string;
-    };
-
-    const categoryMap: Record<string, ProjectItem['category']> = {
-      'Data Analysis': 'Data Analysis',
-      'Machine Learning': 'Machine Learning',
-      'Data Visualization': 'Data Visualization',
-      'NLP & AI': 'NLP & AI',
-    };
-
-    apiRequest<ApiProject[]>('/projects/')
-      .then((apiProjects) => {
-        if (!isActive || !Array.isArray(apiProjects) || apiProjects.length === 0) return;
-
-        const mappedProjects: ProjectItem[] = apiProjects.map((project) => ({
-          id: String(project.id),
-          slug: project.slug,
-          title: {
-            en: project.title_en,
-            ar: project.title_ar || project.title_en,
-          },
-          shortDescription: {
-            en: project.summary_en || project.description_en,
-            ar: project.summary_ar || project.description_ar || project.summary_en,
-          },
-          fullDescription: {
-            en: project.description_en || project.summary_en,
-            ar: project.description_ar || project.summary_ar || project.description_en,
-          },
-          problemStatement: { en: '', ar: '' },
-          goals: { en: [], ar: [] },
-          implementationDetails: { en: '', ar: '' },
-          features: { en: [], ar: [] },
-          results: { en: [], ar: [] },
-          category: categoryMap[project.category?.name_en] ?? 'Data Analysis',
-          technologies: Array.isArray(project.skills)
-            ? project.skills.map((skill) => skill.name_en)
-            : [],
-          image:
-            project.cover_image ||
-            project.thumbnail ||
-            '/src/assets/images/project_churn_analytics_1798471096189.jpg',
-          gallery: [project.cover_image || project.thumbnail].filter(
-            (image): image is string => Boolean(image)
-          ),
-          githubUrl: project.github_url || '',
-          liveDemoUrl: project.demo_url || '',
-          featured: project.is_featured,
-          status: project.status,
-          year: project.created_at ? new Date(project.created_at).getFullYear().toString() : '',
-          isSample: false,
-        }));
-
-        setState((current) => ({
-          ...current,
-          projects: mappedProjects,
-        }));
-      })
-      .catch((error: unknown) => {
-        console.warn('Could not load projects from Django API; using local data.', error);
       });
 
     return () => {
@@ -621,7 +532,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       uploaded_at: string;
     };
 
-    apiRequest<ApiMediaAsset[]>('/media/')
+    const loadMedia = () => apiRequest<ApiMediaAsset[]>('/media/')
       .then((assets) => {
         if (!isActive || !Array.isArray(assets) || assets.length === 0) return;
         setState((current) => ({
@@ -639,7 +550,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((error: unknown) => {
         console.warn('Could not load media library from Django API; using local data.', error);
-      });
+      });;
+    const refreshMedia = () => { void loadMedia(); };
+    refreshMedia();
+    window.addEventListener('portfolio:refresh-media', refreshMedia);
 
     return () => {
       isActive = false;
@@ -698,7 +612,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       formData.append('linkedin_url', next.linkedinUrl.trim());
       if (imageFile) formData.append('profile_image', imageFile);
       const saved = await apiUpload<{ profile_image: string | null }>('/profile/', 'PATCH', formData);
-      const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, 'http://127.0.0.1:8000').toString() : next.profileImage };
+      const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, API_ORIGIN).toString() : next.profileImage };
       setState((s) => ({ ...s, profile: persisted,
         activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en) }));
     },
@@ -708,7 +622,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       if (!category) throw new Error('Project category was not found. Create it from the Categories section in the Admin Dashboard first.');
       const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
       const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
-      const isExisting = /^\\d+$/.test(project.id);
+      const isExisting = /^\d+$/.test(project.id);
       const galleryUrls = project.gallery.filter((url) => !url.startsWith('blob:'));
       const newlyUploadedMediaIds: number[] = [];
 
@@ -720,7 +634,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           mediaForm.append('name', file.name);
           const uploaded = await apiUpload<{ id: number; url: string }>('/media/', 'POST', mediaForm);
           newlyUploadedMediaIds.push(uploaded.id);
-          galleryUrls.push(new URL(uploaded.url, 'http://127.0.0.1:8000').toString());
+          galleryUrls.push(new URL(uploaded.url, API_ORIGIN).toString());
         }
 
         const formData = new FormData();
@@ -743,13 +657,13 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         if (imageFile) formData.append('thumbnail', imageFile);
 
         const saved = await apiUpload<{ id: number; slug: string; thumbnail: string | null }>(
-          isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
+          isExisting ? `/projects/${encodeURIComponent(state.projects.find((p) => p.id === project.id)?.slug ?? project.slug)}/` : '/projects/',
           isExisting ? 'PATCH' : 'POST',
           formData
         );
         const persisted = {
           ...project, id: String(saved.id), slug: saved.slug,
-          image: saved.thumbnail ? new URL(saved.thumbnail, 'http://127.0.0.1:8000').toString() : '',
+          image: saved.thumbnail ? new URL(saved.thumbnail, API_ORIGIN).toString() : '',
           gallery: galleryUrls, isSample: false,
         };
         setState((s) => {
@@ -804,7 +718,6 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       };
       const payload = {
         name_en: skill.name.trim(),
-        name_ar: '',
         category: categoryMap[skill.category],
         icon: skill.icon,
         display_order: skill.order,
@@ -850,7 +763,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         isExisting ? 'PATCH' : 'POST',
         formData
       );
-      const imageUrl = saved.image ? new URL(saved.image, 'http://127.0.0.1:8000').toString() : cert.image;
+      const imageUrl = saved.image ? new URL(saved.image, API_ORIGIN).toString() : cert.image;
       const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: saved.issue_date?.slice(0, 4) ?? '', isSample: false };
       setState((s) => {
         const exists = s.certificates.some((item) => item.id === cert.id || item.id === persisted.id);

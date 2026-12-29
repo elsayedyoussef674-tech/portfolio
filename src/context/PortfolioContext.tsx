@@ -364,6 +364,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       title_ar: string;
       issuer: string;
       issue_date: string | null;
+      credential_id: string;
       credential_url: string;
       image: string | null;
     };
@@ -389,7 +390,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           },
           organization: certificate.issuer,
           issueDate: certificate.issue_date || '',
-          credentialId: '',
+          credentialId: certificate.credential_id || '',
           verificationUrl: certificate.credential_url || '',
           image: mediaUrl(certificate.image, ''),
           isSample: false,
@@ -799,15 +800,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       formData.append('title_ar', cert.name.ar.trim());
       formData.append('issuer', cert.organization.trim());
       formData.append('issue_date', /^\d{4}$/.test(cert.issueDate) ? `${cert.issueDate}-01-01` : /^\d{4}-\d{2}-\d{2}$/.test(cert.issueDate) ? cert.issueDate : '');
+      formData.append('credential_id', cert.credentialId.trim());
       formData.append('credential_url', cert.verificationUrl.trim());
       if (imageFile) formData.append('image', imageFile);
-      const saved = await apiUpload<{ id: number; image: string | null; issue_date: string | null }>(
+      const saved = await apiUpload<{ id: number; image: string | null; issue_date: string | null; credential_id: string }>(
         isExisting ? `/certificates/${cert.id}/` : '/certificates/',
         isExisting ? 'PATCH' : 'POST',
         formData
       );
       const imageUrl = saved.image ? new URL(saved.image, API_ORIGIN).toString() : cert.image;
-      const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: saved.issue_date?.slice(0, 4) ?? '', isSample: false };
+      const persisted = { ...cert, id: String(saved.id), image: imageUrl, issueDate: saved.issue_date?.slice(0, 4) ?? '', credentialId: saved.credential_id ?? cert.credentialId.trim(), isSample: false };
       setState((s) => {
         const exists = s.certificates.some((item) => item.id === cert.id || item.id === persisted.id);
         return {

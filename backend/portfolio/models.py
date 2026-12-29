@@ -198,6 +198,7 @@ class Certificate(models.Model):
     description_ar = models.TextField(blank=True)
 
     issue_date = models.DateField(blank=True, null=True)
+    credential_id = models.CharField(max_length=150, blank=True, default="")
     credential_url = models.URLField(blank=True)
 
     image = models.ImageField(

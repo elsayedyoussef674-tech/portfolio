@@ -58,8 +58,8 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(Certificate)
 class CertificateAdmin(admin.ModelAdmin):
-    list_display = ("title_en", "issuer", "issue_date")
-    search_fields = ("title_en", "title_ar", "issuer")
+    list_display = ("title_en", "issuer", "credential_id", "issue_date")
+    search_fields = ("title_en", "title_ar", "issuer", "credential_id")
     readonly_fields = ("created_at",)
 
 

@@ -270,3 +270,24 @@ class SecurityAndRegressionTests(TestCase):
         listed = self.client.get("/api/education/")
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(listed.data[0]["institution_ar"], "جامعة الإسكندرية الأهلية")
+
+    def test_certificate_persists_credential_id(self):
+        self.authenticate_admin()
+        created = self.client.post(
+            "/api/certificates/",
+            {
+                "title_en": "Deep Learning Specialization",
+                "issuer": "Coursera",
+                "credential_id": "CRED-98765",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["credential_id"], "CRED-98765")
+        cert = Certificate.objects.get(pk=created.data["id"])
+        self.assertEqual(cert.credential_id, "CRED-98765")
+
+        self.client.force_authenticate(None)
+        listed = self.client.get("/api/certificates/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.data[0]["credential_id"], "CRED-98765")

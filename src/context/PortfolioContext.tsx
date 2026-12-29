@@ -213,7 +213,7 @@ function loadState(): PortfolioStoreState {
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PortfolioStoreState>(() => loadState());
 
-  // Load persisted projects from Django; keep sample projects only when the API has no records.
+  // Load projects on startup and again after an administrator signs in.
   useEffect(() => {
     let isActive = true;
     type ApiProject = {
@@ -225,10 +225,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       thumbnail: string | null; github_url: string; demo_url: string; status: 'published' | 'draft'; is_featured: boolean;
     };
     const imageUrl = (value: string | null | undefined) => value ? new URL(value, 'http://127.0.0.1:8000').toString() : '';
-    apiRequest<ApiProject[]>('/projects/')
-      .then((records) => {
-        if (!isActive || !Array.isArray(records) || records.length === 0) return;
-        const knownCategories: ProjectCategory[] = ['Data Analysis', 'Machine Learning', 'Data Visualization', 'NLP & AI'];
+    const loadProjects = async () => {
+      try {
+        const records = await apiRequest<ApiProject[]>('/projects/');
+        if (!isActive || !Array.isArray(records)) return;
+        if (records.length === 0) {
+          setState((current) => ({ ...current, projects: [] }));
+          return;
+        }
         const mapped: ProjectItem[] = records.map((item) => ({
           id: String(item.id), slug: item.slug,
           title: { en: item.title_en, ar: item.title_ar || item.title_en },
@@ -239,16 +243,24 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           implementationDetails: { en: item.implementation_details_en || '', ar: item.implementation_details_ar || '' },
           features: { en: item.features_en || [], ar: item.features_ar || [] },
           results: { en: item.results_en || [], ar: item.results_ar || [] },
-          category: knownCategories.includes(item.category?.name_en as ProjectCategory) ? item.category.name_en as ProjectCategory : 'Data Analysis',
+          category: (item.category?.name_en || 'Data Analysis') as ProjectCategory,
           technologies: (item.skills || []).map((skill) => skill.name_en),
           image: imageUrl(item.thumbnail), gallery: (item.gallery || []).map((url) => imageUrl(url)),
           githubUrl: item.github_url || '', liveDemoUrl: item.demo_url || '',
           featured: item.is_featured, status: item.status, year: item.year || '', isSample: false,
         }));
         setState((current) => ({ ...current, projects: mapped }));
-      })
-      .catch((error: unknown) => console.warn('Could not load projects from Django API; using local data.', error));
-    return () => { isActive = false; };
+      } catch (error) {
+        console.warn('Could not load projects from Django API; keeping current data.', error);
+      }
+    };
+    const refresh = () => { void loadProjects(); };
+    refresh();
+    window.addEventListener('portfolio:refresh-projects', refresh);
+    return () => {
+      isActive = false;
+      window.removeEventListener('portfolio:refresh-projects', refresh);
+    };
   }, []);
 
   // Load skills from Django when the API has saved records.

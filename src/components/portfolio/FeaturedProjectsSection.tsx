@@ -1,5 +1,5 @@
 import { ArrowUpRight, ArrowUpLeft, ArrowRight, ArrowLeft, Github } from 'lucide-react';
-import { ProjectItem, categoryLabel } from '../../data/portfolioData';
+import { ProjectItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
@@ -17,7 +17,7 @@ export function FeaturedProjectsSection({
   onViewProject,
   onViewAll,
 }: FeaturedProjectsSectionProps) {
-  const { projects, loading, errors } = usePortfolio();
+  const { projects, loading, errors, getCategoryLabel } = usePortfolio();
   const isRtl = lang === 'ar';
   const ArrowCorner = isRtl ? ArrowUpLeft : ArrowUpRight;
   const ArrowLine = isRtl ? ArrowLeft : ArrowRight;
@@ -29,7 +29,7 @@ export function FeaturedProjectsSection({
   const renderMeta = (project: ProjectItem) => (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ye-muted)]">
       <span style={{ color: 'var(--ye-accent)' }} className="font-semibold">
-        {categoryLabel(project.category, lang)}
+        {getCategoryLabel(project.category, lang)}
       </span>
       <span aria-hidden="true">·</span>
       <span className="tabular-nums">{project.year}</span>

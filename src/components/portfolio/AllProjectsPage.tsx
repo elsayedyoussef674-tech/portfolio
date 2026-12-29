@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, Search } from 'lucide-react';
-import { PROJECT_CATEGORIES, ProjectCategory, categoryLabel } from '../../data/portfolioData';
+import { ProjectCategory } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
@@ -13,13 +13,13 @@ interface AllProjectsPageProps {
 }
 
 export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPageProps) {
-  const { projects, loading, errors } = usePortfolio();
+  const { projects, categories: apiCategories, loading, errors, getCategoryLabel } = usePortfolio();
   const isRtl = lang === 'ar';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const CornerArrow = isRtl ? ArrowUpLeft : ArrowUpRight;
 
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<ProjectCategory | 'ALL'>('ALL');
+  const [category, setCategory] = useState<string>('ALL');
   const [visibleCount, setVisibleCount] = useState(4);
 
   const published = useMemo(
@@ -28,8 +28,14 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
   );
 
   const categories = useMemo(
-    () => Array.from(new Set<ProjectCategory>([...PROJECT_CATEGORIES, ...published.map((p) => p.category)])),
-    [published]
+    () =>
+      Array.from(
+        new Set<string>([
+          ...apiCategories.map((c) => c.name_en),
+          ...published.map((p) => p.category),
+        ])
+      ),
+    [apiCategories, published]
   );
 
   const filtered = useMemo(() => {
@@ -133,7 +139,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                     : 'border border-[var(--ye-border)] text-[var(--ye-muted)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-text)]'
                 }`}
               >
-                {categoryLabel(cat, lang)}
+                {getCategoryLabel(cat, lang)}
               </button>
             ))}
           </div>
@@ -195,7 +201,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ye-muted)]">
                     <span className="font-semibold text-[var(--ye-accent)]">
-                      {categoryLabel(project.category, lang)}
+                      {getCategoryLabel(project.category, lang)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">{project.year}</span>

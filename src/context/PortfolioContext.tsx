@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityEntry,
+  CATEGORY_LABELS,
   CertificateItem,
   EducationItem,
   INITIAL_SETTINGS,
@@ -11,11 +12,20 @@ import {
   SiteSettings,
   SkillItem,
 } from '../data/portfolioData';
+import { LangMode } from '../data/siteContent';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { resolveProjectSkillIds } from '../utils/skills';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
-type ResourceKey = 'profile' | 'projects' | 'skills' | 'certificates' | 'education' | 'media' | 'settings';
+export interface ApiProjectCategory {
+  id: number;
+  name_en: string;
+  name_ar: string;
+  slug: string;
+  display_order: number;
+}
+
+type ResourceKey = 'profile' | 'projects' | 'skills' | 'certificates' | 'education' | 'media' | 'settings' | 'categories';
 
 export type LoadingMap = Record<ResourceKey, boolean>;
 export type ErrorMap = Record<ResourceKey, string | null>;
@@ -23,6 +33,7 @@ export type ErrorMap = Record<ResourceKey, string | null>;
 interface PortfolioStoreState {
   profile: ProfileData;
   projects: ProjectItem[];
+  categories: ApiProjectCategory[];
   skills: SkillItem[];
   certificates: CertificateItem[];
   education: EducationItem[];
@@ -35,6 +46,7 @@ interface PortfolioContextValue extends PortfolioStoreState {
   settingsLoaded: boolean;
   loading: LoadingMap;
   errors: ErrorMap;
+  getCategoryLabel: (nameEn: string, lang: LangMode) => string;
   updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
   upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[], removeMainImage?: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -70,6 +82,7 @@ const EMPTY_PROFILE: ProfileData = {
 const EMPTY_STATE: PortfolioStoreState = {
   profile: EMPTY_PROFILE,
   projects: [],
+  categories: [],
   skills: [],
   certificates: [],
   education: [],
@@ -86,6 +99,7 @@ const INITIAL_LOADING: LoadingMap = {
   education: true,
   media: false,
   settings: true,
+  categories: true,
 };
 
 const INITIAL_ERRORS: ErrorMap = {
@@ -96,6 +110,7 @@ const INITIAL_ERRORS: ErrorMap = {
   education: null,
   media: null,
   settings: null,
+  categories: null,
 };
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
@@ -160,6 +175,32 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isActive = false;
+    };
+  }, []);
+
+  // Load project categories (including Arabic names) from Django API.
+  useEffect(() => {
+    let isActive = true;
+    const loadCategories = async () => {
+      setResourceLoading('categories', true);
+      try {
+        const records = await apiRequest<ApiProjectCategory[]>('/categories/');
+        if (!isActive || !Array.isArray(records)) return;
+        setState((current) => ({ ...current, categories: records }));
+        setResourceError('categories', null);
+      } catch (error) {
+        if (!isActive) return;
+        setResourceError('categories', error instanceof Error ? error.message : 'Could not load categories.');
+      } finally {
+        if (isActive) setResourceLoading('categories', false);
+      }
+    };
+    const refresh = () => { void loadCategories(); };
+    refresh();
+    window.addEventListener('portfolio:refresh-categories', refresh);
+    return () => {
+      isActive = false;
+      window.removeEventListener('portfolio:refresh-categories', refresh);
     };
   }, []);
 
@@ -564,11 +605,20 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     ...current.slice(0, 7),
   ];
 
+  const getCategoryLabel = (nameEn: string, lang: LangMode): string => {
+    const match = state.categories.find((cat) => cat.name_en === nameEn);
+    if (match) {
+      return lang === 'ar' && match.name_ar.trim() ? match.name_ar : match.name_en;
+    }
+    return (CATEGORY_LABELS as Partial<Record<string, { en: string; ar: string }>>)[nameEn]?.[lang] ?? nameEn;
+  };
+
   const value: PortfolioContextValue = {
     ...state,
     settingsLoaded,
     loading,
     errors,
+    getCategoryLabel,
     updateProfile: async (next, imageFile) => {
       const formData = new FormData();
       formData.append('full_name', next.fullName.en.trim());

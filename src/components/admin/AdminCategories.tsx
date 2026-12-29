@@ -33,6 +33,7 @@ export function AdminCategories({ lang }: Props) {
       if ('id' in draft) await apiMutation('/categories/' + draft.id + '/', 'PATCH', payload);
       else await apiMutation('/categories/', 'POST', payload);
       setDraft(null); setNotice(ar ? 'تم حفظ التصنيف.' : 'Category saved.'); await load();
+      window.dispatchEvent(new Event('portfolio:refresh-categories'));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save category.'); }
     finally { setBusy(false); }
   };
@@ -43,6 +44,7 @@ export function AdminCategories({ lang }: Props) {
     try {
       await apiMutation('/categories/' + deleting.id + '/', 'DELETE');
       setDeleting(null); setNotice(ar ? 'تم حذف التصنيف.' : 'Category deleted.'); await load();
+      window.dispatchEvent(new Event('portfolio:refresh-categories'));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not delete category. Projects may still use it.'); }
     finally { setBusy(false); }
   };

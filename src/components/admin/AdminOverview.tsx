@@ -1,5 +1,4 @@
 import { ArrowUpLeft, ArrowUpRight, FolderPlus, Plus, Upload, UserPen } from 'lucide-react';
-import { PROJECT_CATEGORIES, categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 
@@ -30,7 +29,7 @@ const SAMPLE_MONTHLY_VISITS = [
 ];
 
 export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
-  const { projects, skills, certificates, activity } = usePortfolio();
+  const { projects, categories, skills, certificates, activity, getCategoryLabel } = usePortfolio();
   const CornerArrow = lang === 'ar' ? ArrowUpLeft : ArrowUpRight;
 
   const publishedCount = projects.filter((p) => p.status === 'published').length;
@@ -49,7 +48,13 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
     },
   ];
 
-  const categoryDistribution = PROJECT_CATEGORIES.map((cat) => ({
+  const dynamicCategories = Array.from(
+    new Set([
+      ...categories.map((c) => c.name_en),
+      ...projects.map((p) => p.category),
+    ])
+  );
+  const categoryDistribution = dynamicCategories.map((cat) => ({
     cat,
     count: projects.filter((p) => p.category === cat).length,
   }));
@@ -149,7 +154,7 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
               return (
                 <div key={cat} className="space-y-1.5">
                   <div className="flex items-center justify-between text-[12.5px]">
-                    <span className="font-medium">{categoryLabel(cat, lang)}</span>
+                    <span className="font-medium">{getCategoryLabel(cat, lang)}</span>
                     <span className="text-[var(--ye-muted)] tabular-nums">{count}</span>
                   </div>
                   <div className="h-1.5 w-full bg-[var(--ye-bg)] overflow-hidden">
@@ -225,7 +230,7 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
                     <div className="min-w-0">
                       <div className="text-[13.5px] font-semibold truncate">{p.title[lang]}</div>
                       <div className="text-[11.5px] text-[var(--ye-muted)] truncate">
-                        {categoryLabel(p.category, lang)} · {p.year}
+                        {getCategoryLabel(p.category, lang)} · {p.year}
                       </div>
                     </div>
                   </div>

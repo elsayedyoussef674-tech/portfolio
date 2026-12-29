@@ -1,5 +1,5 @@
 import { ArrowUpLeft, ArrowUpRight, FolderPlus, Plus, Upload, UserPen } from 'lucide-react';
-import { CATEGORY_LABELS, PROJECT_CATEGORIES } from '../../data/portfolioData';
+import { PROJECT_CATEGORIES, categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 
@@ -149,7 +149,7 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
               return (
                 <div key={cat} className="space-y-1.5">
                   <div className="flex items-center justify-between text-[12.5px]">
-                    <span className="font-medium">{CATEGORY_LABELS[cat][lang]}</span>
+                    <span className="font-medium">{categoryLabel(cat, lang)}</span>
                     <span className="text-[var(--ye-muted)] tabular-nums">{count}</span>
                   </div>
                   <div className="h-1.5 w-full bg-[var(--ye-bg)] overflow-hidden">
@@ -225,7 +225,7 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
                     <div className="min-w-0">
                       <div className="text-[13.5px] font-semibold truncate">{p.title[lang]}</div>
                       <div className="text-[11.5px] text-[var(--ye-muted)] truncate">
-                        {CATEGORY_LABELS[p.category][lang]} · {p.year}
+                        {categoryLabel(p.category, lang)} · {p.year}
                       </div>
                     </div>
                   </div>

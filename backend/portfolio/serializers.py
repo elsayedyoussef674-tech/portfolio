@@ -13,6 +13,17 @@ from .models import (
 
 
 class ProfileSerializer(serializers.ModelSerializer):
+    def validate_resume(self, value):
+        if not value:
+            return value
+        header = value.read(5)
+        value.seek(0)
+        if not value.name.lower().endswith(".pdf") or header != b"%PDF-":
+            raise serializers.ValidationError("The resume must be a valid PDF file.")
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Resume size must not exceed 5 MB.")
+        return value
+
     class Meta:
         model = Profile
         fields = "__all__"
@@ -31,6 +42,14 @@ class SkillSerializer(serializers.ModelSerializer):
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    gallery = serializers.JSONField(required=False)
+    goals_en = serializers.JSONField(required=False)
+    goals_ar = serializers.JSONField(required=False)
+    features_en = serializers.JSONField(required=False)
+    features_ar = serializers.JSONField(required=False)
+    results_en = serializers.JSONField(required=False)
+    results_ar = serializers.JSONField(required=False)
+
     category = ProjectCategorySerializer(read_only=True)
     category_id = serializers.PrimaryKeyRelatedField(
         source="category",
@@ -47,6 +66,19 @@ class ProjectSerializer(serializers.ModelSerializer):
     )
 
     remove_thumbnail = serializers.BooleanField(write_only=True, required=False, default=False)
+
+    def validate(self, attrs):
+        list_fields = ("gallery", "goals_en", "goals_ar", "features_en", "features_ar", "results_en", "results_ar")
+        for field in list_fields:
+            if field in attrs and (
+                not isinstance(attrs[field], list)
+                or not all(isinstance(item, str) for item in attrs[field])
+            ):
+                raise serializers.ValidationError({field: "Expected a list of strings."})
+        for url in attrs.get("gallery", []):
+            if not url.startswith(("https://", "http://", "/")) or url.startswith("//"):
+                raise serializers.ValidationError({"gallery": "Invalid image URL."})
+        return attrs
 
     def update(self, instance, validated_data):
         remove_thumbnail = validated_data.pop("remove_thumbnail", False)
@@ -113,6 +145,14 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         validated_data["size_bytes"] = uploaded.size
         validated_data.setdefault("name", uploaded.name)
         return super().create(validated_data)
+
+
+class ContactCreateSerializer(serializers.ModelSerializer):
+    message = serializers.CharField(min_length=10, max_length=5000)
+
+    class Meta:
+        model = ContactMessage
+        fields = ("name", "email", "subject", "message")
 
 
 class ContactMessageSerializer(serializers.ModelSerializer):

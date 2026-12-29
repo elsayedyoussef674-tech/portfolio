@@ -138,6 +138,12 @@ class CertificateDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CertificateSerializer
     permission_classes = [IsAdminOrReadOnly]
 
+    def perform_destroy(self, instance):
+        image = instance.image
+        super().perform_destroy(instance)
+        if image:
+            image.delete(save=False)
+
 
 class EducationListView(generics.ListCreateAPIView):
     queryset = Education.objects.all()

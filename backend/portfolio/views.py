@@ -76,10 +76,16 @@ class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
         return queryset.filter(status=Project.ProjectStatus.PUBLISHED)
 
 
-class ProjectCategoryListView(generics.ListAPIView):
+class ProjectCategoryListView(generics.ListCreateAPIView):
     queryset = ProjectCategory.objects.all()
     serializer_class = ProjectCategorySerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class ProjectCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = ProjectCategory.objects.all()
+    serializer_class = ProjectCategorySerializer
+    permission_classes = [IsAdminOrReadOnly]
 
 
 class SkillListView(generics.ListCreateAPIView):

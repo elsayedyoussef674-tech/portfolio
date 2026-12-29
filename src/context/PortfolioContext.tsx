@@ -35,7 +35,7 @@ interface PortfolioStoreState {
 
 interface PortfolioContextValue extends PortfolioStoreState {
   updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
-  upsertProject: (project: ProjectItem) => Promise<void>;
+  upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[]) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   toggleProjectFeatured: (id: string) => Promise<void>;
   upsertSkill: (skill: SkillItem) => Promise<void>;
@@ -651,46 +651,52 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       setState((s) => ({ ...s, profile: persisted,
         activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en) }));
     },
-    upsertProject: async (project) => {
+    upsertProject: async (project, imageFile, galleryFiles = []) => {
       const categories = await apiRequest<Array<{ id: number; name_en: string }>>('/categories/');
       const category = categories.find((item) => item.name_en === project.category);
       if (!category) throw new Error('Project category was not found. Add it in Django Admin first.');
       const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
       const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
-      const payload = {
-        title_en: project.title.en,
-        title_ar: project.title.ar,
-        slug: project.slug,
-        summary_en: project.shortDescription.en,
-        summary_ar: project.shortDescription.ar,
-        description_en: project.fullDescription.en,
-        description_ar: project.fullDescription.ar,
-        problem_statement_en: project.problemStatement.en,
-        problem_statement_ar: project.problemStatement.ar,
-        goals_en: project.goals.en,
-        goals_ar: project.goals.ar,
-        implementation_details_en: project.implementationDetails.en,
-        implementation_details_ar: project.implementationDetails.ar,
-        features_en: project.features.en,
-        features_ar: project.features.ar,
-        results_en: project.results.en,
-        results_ar: project.results.ar,
-        year: project.year,
-        gallery: project.gallery.filter((url) => !url.startsWith('blob:')),
-        category_id: category.id,
-        skill_ids: skillIds,
-        github_url: project.githubUrl,
-        demo_url: project.liveDemoUrl,
-        status: project.status,
-        is_featured: project.featured,
+      const isExisting = /^\\d+$/.test(project.id);
+
+      const galleryUrls = project.gallery.filter((url) => !url.startsWith('blob:'));
+      for (const file of galleryFiles) {
+        const mediaForm = new FormData();
+        mediaForm.append('file', file);
+        mediaForm.append('folder', 'projects');
+        mediaForm.append('name', file.name);
+        const uploaded = await apiUpload<{ url: string }>('/media/', 'POST', mediaForm);
+        galleryUrls.push(new URL(uploaded.url, 'http://127.0.0.1:8000').toString());
+      }
+
+      const formData = new FormData();
+      const fields: Record<string, string> = {
+        title_en: project.title.en, title_ar: project.title.ar, slug: project.slug,
+        summary_en: project.shortDescription.en, summary_ar: project.shortDescription.ar,
+        description_en: project.fullDescription.en, description_ar: project.fullDescription.ar,
+        problem_statement_en: project.problemStatement.en, problem_statement_ar: project.problemStatement.ar,
+        goals_en: JSON.stringify(project.goals.en), goals_ar: JSON.stringify(project.goals.ar),
+        implementation_details_en: project.implementationDetails.en, implementation_details_ar: project.implementationDetails.ar,
+        features_en: JSON.stringify(project.features.en), features_ar: JSON.stringify(project.features.ar),
+        results_en: JSON.stringify(project.results.en), results_ar: JSON.stringify(project.results.ar),
+        year: project.year, gallery: JSON.stringify(galleryUrls),
+        category_id: String(category.id), github_url: project.githubUrl, demo_url: project.liveDemoUrl,
+        status: project.status, is_featured: String(project.featured),
       };
-      const isExisting = /^\d+$/.test(project.id);
-      const saved = await apiMutation<{ id: number; slug: string }> (
+      Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
+      skillIds.forEach((id) => formData.append('skill_ids', String(id)));
+      if (imageFile) formData.append('thumbnail', imageFile);
+
+      const saved = await apiUpload<{ id: number; slug: string; thumbnail: string | null }>(
         isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
         isExisting ? 'PATCH' : 'POST',
-        payload
+        formData
       );
-      const persisted = { ...project, id: String(saved.id), slug: saved.slug, isSample: false };
+      const persisted = {
+        ...project, id: String(saved.id), slug: saved.slug,
+        image: saved.thumbnail ? new URL(saved.thumbnail, 'http://127.0.0.1:8000').toString() : project.image,
+        gallery: galleryUrls, isSample: false,
+      };
       setState((s) => {
         const exists = s.projects.some((p) => p.id === persisted.id || p.id === project.id);
         return {

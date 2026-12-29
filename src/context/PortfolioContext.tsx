@@ -36,7 +36,7 @@ interface PortfolioStoreState {
 
 interface PortfolioContextValue extends PortfolioStoreState {
   updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
-  upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[]) => Promise<void>;
+  upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[], removeMainImage?: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   toggleProjectFeatured: (id: string) => Promise<void>;
   upsertSkill: (skill: SkillItem) => Promise<void>;

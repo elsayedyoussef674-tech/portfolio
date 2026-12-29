@@ -13,6 +13,7 @@ import {
   INITIAL_SKILLS,
   MediaAsset,
   ProfileData,
+  ProjectCategory,
   ProjectItem,
   SiteSettings,
   SkillItem,

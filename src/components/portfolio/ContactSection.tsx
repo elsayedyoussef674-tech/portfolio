@@ -3,6 +3,7 @@ import { CheckCircle2, Github, Linkedin, Mail, MapPin, Send, ShieldCheck } from 
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { apiMutation } from '../../services/api';
+import { currentYear } from '../../utils/dates';
 import { isSafeHttpUrl, isValidEmail } from '../../utils/validation';
 
 interface ContactSectionProps {
@@ -279,7 +280,7 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
         {/* Minimal Footer Bar with discreet Admin Dashboard Entry */}
         <div className="mt-20 pt-8 border-t border-[var(--ye-border)] flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-[var(--ye-muted)]">
           <span>
-            © 2026 {profile.fullName[lang]}. {profile.location[lang]}.
+            © {currentYear()} {profile.fullName[lang]}. {profile.location[lang]}.
           </span>
 
           <button

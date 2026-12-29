@@ -149,7 +149,7 @@ export const SITE_COPY: Record<LangMode, SiteCopy> = {
       subheading:
         'Available for Data Science & AI internships, technical collaborations, and freelance web projects.',
       emailCta: 'Send an Email',
-      copyright: '© 2026 Youssef Elsayed. Alexandria, Egypt.',
+      copyright: `© ${new Date().getFullYear()} Youssef Elsayed. Alexandria, Egypt.`,
     },
   },
   ar: {
@@ -233,7 +233,7 @@ export const SITE_COPY: Record<LangMode, SiteCopy> = {
       subheading:
         'متاح لفرص التدريب في علم البيانات والذكاء الاصطناعي، والتعاون التقني، ومشاريع الويب المستقلة.',
       emailCta: 'راسلني عبر البريد',
-      copyright: '© 2026 يوسف السيد. الإسكندرية، مصر.',
+      copyright: `© ${new Date().getFullYear()} يوسف السيد. الإسكندرية، مصر.`,
     },
   },
 };

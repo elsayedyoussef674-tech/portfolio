@@ -17,6 +17,7 @@ import {
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { apiRequest } from '../../services/api';
+import { currentYear } from '../../utils/dates';
 import { MissingSkillsError } from '../../utils/skills';
 import { isSafeHttpUrl, isSafeImageSrc, slugify, validateImageFile } from '../../utils/validation';
 
@@ -43,7 +44,7 @@ const EMPTY_PROJECT = (): ProjectItem => ({
   liveDemoUrl: '',
   featured: false,
   status: 'draft',
-  year: '2026',
+  year: currentYear(),
   isSample: false,
 });
 
@@ -303,7 +304,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       technologies: techs,
       githubUrl: editing.githubUrl.trim(),
       liveDemoUrl: editing.liveDemoUrl.trim(),
-      year: editing.year.trim() || '2026',
+      year: editing.year.trim() || currentYear(),
       title: {
         en: editing.title.en.trim(),
         ar: editing.title.ar.trim() || editing.title.en.trim(),
@@ -626,7 +627,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                       type="text"
                       value={editing.year}
                       onChange={(e) => setEditing({ ...editing, year: e.target.value })}
-                      placeholder="2026"
+                      placeholder={currentYear()}
                       className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] focus:border-[var(--ye-accent)] focus:outline-none text-[13.5px] tabular-nums"
                     />
                   </div>

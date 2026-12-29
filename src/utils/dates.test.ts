@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayYear, isValidYearOrDateInput, resolvePreservedDate } from './dates.ts';
+import { currentYear, displayYear, isValidYearOrDateInput, resolvePreservedDate } from './dates.ts';
+
+test('currentYear returns the 4-digit current calendar year', () => {
+  assert.equal(currentYear(), String(new Date().getFullYear()));
+});
 
 test('displayYear extracts 4-digit year from ISO dates', () => {
   assert.equal(displayYear('2024-09-15'), '2024');

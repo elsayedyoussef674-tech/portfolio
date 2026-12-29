@@ -3,7 +3,7 @@ import { ExternalLink, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { CertificateItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { isValidYearOrDateInput } from '../../utils/dates';
+import { currentYear, isValidYearOrDateInput } from '../../utils/dates';
 import { isSafeHttpUrl, validateImageFile } from '../../utils/validation';
 
 interface AdminCertificatesProps {
@@ -109,7 +109,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
               id: `cert-${Date.now()}`,
               name: { en: '', ar: '' },
               organization: '',
-              issueDate: '2026',
+              issueDate: currentYear(),
               credentialId: '',
               verificationUrl: '',
               image: '/src/assets/images/project_churn_analytics_1798471096189.jpg',

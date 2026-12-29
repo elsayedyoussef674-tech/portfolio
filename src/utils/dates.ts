@@ -1,3 +1,7 @@
+export function currentYear(): string {
+  return String(new Date().getFullYear());
+}
+
 export function displayYear(value: string | null | undefined): string {
   if (!value) return '';
   const trimmed = value.trim();

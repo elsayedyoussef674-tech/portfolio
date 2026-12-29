@@ -1,5 +1,5 @@
 import { ArrowUpRight, ArrowUpLeft, ArrowRight, ArrowLeft, Github } from 'lucide-react';
-import { CATEGORY_LABELS, ProjectItem } from '../../data/portfolioData';
+import { ProjectItem, categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
@@ -28,7 +28,7 @@ export function FeaturedProjectsSection({
   const renderMeta = (project: ProjectItem) => (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ye-muted)]">
       <span style={{ color: 'var(--ye-accent)' }} className="font-semibold">
-        {CATEGORY_LABELS[project.category][lang]}
+        {categoryLabel(project.category, lang)}
       </span>
       <span aria-hidden="true">·</span>
       <span className="tabular-nums">{project.year}</span>

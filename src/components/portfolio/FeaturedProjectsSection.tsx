@@ -4,6 +4,7 @@ import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
 import { MagneticButton } from '../MagneticButton';
+import { SectionStatus } from './SectionStatus';
 
 interface FeaturedProjectsSectionProps {
   lang: LangMode;
@@ -16,7 +17,7 @@ export function FeaturedProjectsSection({
   onViewProject,
   onViewAll,
 }: FeaturedProjectsSectionProps) {
-  const { projects } = usePortfolio();
+  const { projects, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const ArrowCorner = isRtl ? ArrowUpLeft : ArrowUpRight;
   const ArrowLine = isRtl ? ArrowLeft : ArrowRight;
@@ -78,7 +79,15 @@ export function FeaturedProjectsSection({
           </MagneticButton>
         </div>
 
-        {featured.length === 0 ? (
+        {loading.projects || errors.projects ? (
+          <SectionStatus
+            loading={loading.projects}
+            error={errors.projects}
+            lang={lang}
+            resourceEn="projects"
+            resourceAr="المشاريع"
+          />
+        ) : featured.length === 0 ? (
           <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
             {lang === 'en'
               ? 'No featured projects published yet. Mark a project as Featured in the Admin Dashboard.'

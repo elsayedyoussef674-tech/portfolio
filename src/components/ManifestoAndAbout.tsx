@@ -1,5 +1,6 @@
 import { LangMode, ThemeMode } from '../data/siteContent';
 import { usePortfolio } from '../context/PortfolioContext';
+import { SectionStatus } from './portfolio/SectionStatus';
 
 interface ManifestoAndAboutProps {
   theme: ThemeMode;
@@ -7,7 +8,7 @@ interface ManifestoAndAboutProps {
 }
 
 export function ManifestoAndAbout({ theme, lang }: ManifestoAndAboutProps) {
-  const { profile } = usePortfolio();
+  const { profile, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const isDark = theme === 'dark';
 
@@ -47,6 +48,15 @@ export function ManifestoAndAbout({ theme, lang }: ManifestoAndAboutProps) {
       }}
     >
       <div className="max-w-[1040px] mx-auto">
+        {loading.profile || errors.profile ? (
+          <SectionStatus
+            loading={loading.profile}
+            error={errors.profile}
+            lang={lang}
+            resourceEn="profile information"
+            resourceAr="بيانات الملف الشخصي"
+          />
+        ) : (
         <div className="flex flex-col gap-12">
           {/* Editorial About Content */}
           <div className="space-y-5 max-w-[780px]">
@@ -106,6 +116,7 @@ export function ManifestoAndAbout({ theme, lang }: ManifestoAndAboutProps) {
             <span>{lang === 'en' ? 'Open to Internships & Collaborations' : 'متاح لفرص التدريب والتعاون'}</span>
           </div>
         </div>
+        )}
       </div>
     </section>
   );

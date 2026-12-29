@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, RotateCcw } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { LangMode, ThemeMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 
@@ -8,12 +8,11 @@ interface AdminSettingsProps {
 }
 
 export function AdminSettings({ lang }: AdminSettingsProps) {
-  const { settings, updateSettings, resetAllSampleData } = usePortfolio();
+  const { settings, updateSettings } = usePortfolio();
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [resetNotice, setResetNotice] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -26,8 +25,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
     };
   }, []);
 
-  const flashSaved = (isReset = false) => {
-    setResetNotice(isReset);
+  const flashSaved = () => {
     setSaved(true);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setSaved(false), 2600);
@@ -47,7 +45,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
         siteTitle: draft.siteTitle.trim(),
         siteTagline: draft.siteTagline.trim(),
       });
-      flashSaved(false);
+      flashSaved();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save settings.');
     } finally {
@@ -91,15 +89,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
       {saved && (
         <div className="flex items-center gap-2 px-4 py-3 text-[13px] border border-[var(--ye-accent)]/50 bg-[var(--ye-accent)]/10 text-[var(--ye-accent)]">
           <CheckCircle2 className="w-4 h-4" />
-          <span>
-            {resetNotice
-              ? lang === 'en'
-                ? 'All sample data restored to defaults.'
-                : 'تمت استعادة البيانات النموذجية الافتراضية.'
-              : lang === 'en'
-                ? 'Settings saved.'
-                : 'تم حفظ الإعدادات.'}
-          </span>
+          <span>{lang === 'en' ? 'Settings saved.' : 'تم حفظ الإعدادات.'}</span>
         </div>
       )}
 
@@ -177,30 +167,6 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
             className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
           />
         </div>
-      </section>
-
-      <section className="bg-[var(--ye-surface)] border border-[var(--ye-border)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-[15px] font-bold">
-            {lang === 'en' ? 'Reset Preview Data' : 'إعادة تعيين بيانات المعاينة'}
-          </h2>
-          <p className="text-[12.5px] text-[var(--ye-muted)]">
-            {lang === 'en'
-              ? 'Restore original sample projects, skills, certificates, and profile text.'
-              : 'استعادة المشاريع والمهارات والشهادات والنصوص الافتراضية.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            resetAllSampleData();
-            flashSaved(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>{lang === 'en' ? 'Reset Data' : 'إعادة التعيين'}</span>
-        </button>
       </section>
     </form>
   );

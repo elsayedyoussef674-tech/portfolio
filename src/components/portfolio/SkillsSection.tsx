@@ -21,6 +21,7 @@ import {
 } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { SectionStatus } from './SectionStatus';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   Code2,
@@ -43,7 +44,7 @@ interface SkillsSectionProps {
 }
 
 export function SkillsSection({ lang }: SkillsSectionProps) {
-  const { skills } = usePortfolio();
+  const { skills, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const [activeCategory, setActiveCategory] = useState<SkillCategory | 'ALL'>('ALL');
 
@@ -117,6 +118,17 @@ export function SkillsSection({ lang }: SkillsSectionProps) {
         </div>
 
         {/* Editorial Divided Category Matrix (no repetitive card walls) */}
+        {loading.skills || errors.skills ? (
+          <div className="pt-8">
+            <SectionStatus
+              loading={loading.skills}
+              error={errors.skills}
+              lang={lang}
+              resourceEn="skills"
+              resourceAr="المهارات"
+            />
+          </div>
+        ) : (
         <div className="divide-y divide-[var(--ye-border)]">
           {visibleCategories.map((category, idx) => {
             const catSkills = skills
@@ -171,6 +183,7 @@ export function SkillsSection({ lang }: SkillsSectionProps) {
             );
           })}
         </div>
+        )}
       </div>
     </section>
   );

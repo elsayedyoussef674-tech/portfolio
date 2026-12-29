@@ -31,25 +31,16 @@
         try {
           var visitorTheme = localStorage.getItem('ye_visitor_theme');
           var visitorLang = localStorage.getItem('ye_visitor_lang');
-          var raw = localStorage.getItem('youssef_portfolio_cms_v1');
-          var parsed = raw ? JSON.parse(raw) : null;
-          var settings = parsed && parsed.settings;
-          var theme = (visitorTheme === 'light' || visitorTheme === 'dark')
-            ? visitorTheme
-            : (settings && typeof settings === 'object' ? settings.defaultTheme : null);
-          var lang = (visitorLang === 'ar' || visitorLang === 'en')
-            ? visitorLang
-            : (settings && typeof settings === 'object' ? settings.defaultLanguage : null);
           var root = document.documentElement;
-          if (theme === 'light') {
+          if (visitorTheme === 'light') {
             root.classList.remove('dark');
-          } else if (theme === 'dark') {
+          } else if (visitorTheme === 'dark') {
             root.classList.add('dark');
           }
-          if (lang === 'ar') {
+          if (visitorLang === 'ar') {
             root.lang = 'ar';
             root.dir = 'rtl';
-          } else if (lang === 'en') {
+          } else if (visitorLang === 'en') {
             root.lang = 'en';
             root.dir = 'ltr';
           }

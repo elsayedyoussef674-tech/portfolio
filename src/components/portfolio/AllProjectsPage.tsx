@@ -4,6 +4,7 @@ import { PROJECT_CATEGORIES, ProjectCategory, categoryLabel } from '../../data/p
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
+import { SectionStatus } from './SectionStatus';
 
 interface AllProjectsPageProps {
   lang: LangMode;
@@ -12,7 +13,7 @@ interface AllProjectsPageProps {
 }
 
 export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPageProps) {
-  const { projects } = usePortfolio();
+  const { projects, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const CornerArrow = isRtl ? ArrowUpLeft : ArrowUpRight;
@@ -150,7 +151,15 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
         </div>
 
         {/* Editorial Grid */}
-        {shown.length === 0 ? (
+        {loading.projects || errors.projects ? (
+          <SectionStatus
+            loading={loading.projects}
+            error={errors.projects}
+            lang={lang}
+            resourceEn="projects"
+            resourceAr="المشاريع"
+          />
+        ) : shown.length === 0 ? (
           <div className="py-20 text-center border border-dashed border-[var(--ye-border)] space-y-3">
             <p className="text-[16px] font-semibold">
               {lang === 'en' ? 'No matching projects found.' : 'لم يتم العثور على مشاريع مطابقة.'}

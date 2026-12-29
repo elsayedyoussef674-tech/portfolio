@@ -4,13 +4,14 @@ import { CertificateItem } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
+import { SectionStatus } from './SectionStatus';
 
 interface CertificationsSectionProps {
   lang: LangMode;
 }
 
 export function CertificationsSection({ lang }: CertificationsSectionProps) {
-  const { certificates } = usePortfolio();
+  const { certificates, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const [activeCert, setActiveCert] = useState<CertificateItem | null>(null);
 
@@ -58,7 +59,15 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
           </p>
         </div>
 
-        {certificates.length === 0 ? (
+        {loading.certificates || errors.certificates ? (
+          <SectionStatus
+            loading={loading.certificates}
+            error={errors.certificates}
+            lang={lang}
+            resourceEn="certificates"
+            resourceAr="الشهادات"
+          />
+        ) : certificates.length === 0 ? (
           <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
             {lang === 'en'
               ? 'No certificates added yet. Add credentials from the Admin Dashboard.'

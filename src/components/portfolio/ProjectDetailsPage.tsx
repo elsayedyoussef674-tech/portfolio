@@ -4,6 +4,7 @@ import { categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl, isSafeImageSrc } from '../../utils/validation';
+import { SectionStatus } from './SectionStatus';
 
 interface ProjectDetailsPageProps {
   projectId: string;
@@ -18,7 +19,7 @@ export function ProjectDetailsPage({
   onBack,
   onViewProject,
 }: ProjectDetailsPageProps) {
-  const { projects } = usePortfolio();
+  const { projects, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const CornerArrow = isRtl ? ArrowUpLeft : ArrowUpRight;
@@ -40,6 +41,22 @@ export function ProjectDetailsPage({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxImg]);
+
+  if (loading.projects || errors.projects) {
+    return (
+      <div className="min-h-screen pt-[128px] pb-24 px-6 bg-[var(--ye-bg)] text-[var(--ye-text)]">
+        <div className="max-w-[760px] mx-auto">
+          <SectionStatus
+            loading={loading.projects}
+            error={errors.projects}
+            lang={lang}
+            resourceEn="project details"
+            resourceAr="تفاصيل المشروع"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!project) {
     return (

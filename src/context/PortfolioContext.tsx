@@ -3,14 +3,7 @@ import {
   ActivityEntry,
   CertificateItem,
   EducationItem,
-  INITIAL_ACTIVITY,
-  INITIAL_CERTIFICATES,
-  INITIAL_EDUCATION,
-  INITIAL_MEDIA,
-  INITIAL_PROFILE,
-  INITIAL_PROJECTS,
   INITIAL_SETTINGS,
-  INITIAL_SKILLS,
   MediaAsset,
   ProfileData,
   ProjectCategory,
@@ -20,10 +13,12 @@ import {
 } from '../data/portfolioData';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { resolveProjectSkillIds } from '../utils/skills';
-import { isSafeImageSrc } from '../utils/validation';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
-const STORAGE_KEY = 'youssef_portfolio_cms_v1';
+type ResourceKey = 'profile' | 'projects' | 'skills' | 'certificates' | 'education' | 'media' | 'settings';
+
+export type LoadingMap = Record<ResourceKey, boolean>;
+export type ErrorMap = Record<ResourceKey, string | null>;
 
 interface PortfolioStoreState {
   profile: ProfileData;
@@ -38,6 +33,8 @@ interface PortfolioStoreState {
 
 interface PortfolioContextValue extends PortfolioStoreState {
   settingsLoaded: boolean;
+  loading: LoadingMap;
+  errors: ErrorMap;
   updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
   upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[], removeMainImage?: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -51,174 +48,74 @@ interface PortfolioContextValue extends PortfolioStoreState {
   addMedia: (file: File, folder: MediaAsset['folder']) => Promise<void>;
   deleteMedia: (id: string) => Promise<void>;
   updateSettings: (next: SiteSettings) => Promise<void>;
-  resetAllSampleData: () => void;
 }
 
-const DEFAULT_STATE: PortfolioStoreState = {
-  profile: INITIAL_PROFILE,
-  projects: INITIAL_PROJECTS,
-  skills: INITIAL_SKILLS,
-  certificates: INITIAL_CERTIFICATES,
-  education: INITIAL_EDUCATION,
-  media: INITIAL_MEDIA,
+const EMPTY_PROFILE: ProfileData = {
+  fullName: { en: '', ar: '' },
+  title: { en: '', ar: '' },
+  heroDescription: { en: '', ar: '' },
+  profileImage: '',
+  aboutHeadline: { en: '', ar: '' },
+  aboutIntro: { en: '', ar: '' },
+  academicBackground: { en: '', ar: '' },
+  interests: { en: '', ar: '' },
+  careerGoals: { en: '', ar: '' },
+  approach: { en: '', ar: '' },
+  email: '',
+  location: { en: '', ar: '' },
+  githubUrl: '',
+  linkedinUrl: '',
+};
+
+const EMPTY_STATE: PortfolioStoreState = {
+  profile: EMPTY_PROFILE,
+  projects: [],
+  skills: [],
+  certificates: [],
+  education: [],
+  media: [],
   settings: INITIAL_SETTINGS,
-  activity: INITIAL_ACTIVITY,
+  activity: [],
+};
+
+const INITIAL_LOADING: LoadingMap = {
+  profile: true,
+  projects: true,
+  skills: true,
+  certificates: true,
+  education: true,
+  media: false,
+  settings: true,
+};
+
+const INITIAL_ERRORS: ErrorMap = {
+  profile: null,
+  projects: null,
+  skills: null,
+  certificates: null,
+  education: null,
+  media: null,
+  settings: null,
 };
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
-function sanitizePersistedUrl(url: unknown, fallback: string): string {
-  if (typeof url !== 'string' || !isSafeImageSrc(url, { allowBlob: false })) {
-    return fallback;
-  }
-  return url.trim();
-}
-
-function mergeProfile(raw: unknown): ProfileData {
-  if (!raw || typeof raw !== 'object') return INITIAL_PROFILE;
-  const p = raw as Partial<ProfileData>;
-  return {
-    fullName: { ...INITIAL_PROFILE.fullName, ...p.fullName },
-    title: { ...INITIAL_PROFILE.title, ...p.title },
-    heroDescription: { ...INITIAL_PROFILE.heroDescription, ...p.heroDescription },
-    profileImage: sanitizePersistedUrl(p.profileImage, INITIAL_PROFILE.profileImage),
-    aboutHeadline: { ...INITIAL_PROFILE.aboutHeadline, ...p.aboutHeadline },
-    aboutIntro: { ...INITIAL_PROFILE.aboutIntro, ...p.aboutIntro },
-    academicBackground: { ...INITIAL_PROFILE.academicBackground, ...p.academicBackground },
-    interests: { ...INITIAL_PROFILE.interests, ...p.interests },
-    careerGoals: { ...INITIAL_PROFILE.careerGoals, ...p.careerGoals },
-    approach: { ...INITIAL_PROFILE.approach, ...p.approach },
-    email: typeof p.email === 'string' ? p.email : INITIAL_PROFILE.email,
-    location: { ...INITIAL_PROFILE.location, ...p.location },
-    githubUrl: typeof p.githubUrl === 'string' ? p.githubUrl : INITIAL_PROFILE.githubUrl,
-    linkedinUrl: typeof p.linkedinUrl === 'string' ? p.linkedinUrl : INITIAL_PROFILE.linkedinUrl,
-  };
-}
-
-function mergeSettings(raw: unknown): SiteSettings {
-  if (!raw || typeof raw !== 'object') return INITIAL_SETTINGS;
-  const s = raw as Partial<SiteSettings>;
-  return {
-    ...INITIAL_SETTINGS,
-    ...s,
-    defaultLanguage: s.defaultLanguage === 'ar' ? 'ar' : 'en',
-    defaultTheme: s.defaultTheme === 'light' ? 'light' : 'dark',
-  };
-}
-
-function loadState(): PortfolioStoreState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<PortfolioStoreState>;
-
-    const projects = Array.isArray(parsed.projects)
-      ? parsed.projects
-          .filter((p): p is ProjectItem => Boolean(p && typeof p === 'object' && p.id && p.title))
-          .map((p) => ({
-            ...p,
-            image: sanitizePersistedUrl(
-              p.image,
-              '/src/assets/images/project_churn_analytics_1798471096189.jpg'
-            ),
-            gallery: Array.isArray(p.gallery)
-              ? p.gallery
-                  .filter((g): g is string => typeof g === 'string' && isSafeImageSrc(g, { allowBlob: false }))
-                  .map((g) => g.trim())
-              : [],
-            technologies: Array.isArray(p.technologies) ? p.technologies : [],
-            problemStatement: {
-              en: typeof p.problemStatement?.en === 'string' ? p.problemStatement.en : '',
-              ar: typeof p.problemStatement?.ar === 'string' ? p.problemStatement.ar : '',
-            },
-            implementationDetails: {
-              en:
-                typeof p.implementationDetails?.en === 'string'
-                  ? p.implementationDetails.en
-                  : '',
-              ar:
-                typeof p.implementationDetails?.ar === 'string'
-                  ? p.implementationDetails.ar
-                  : '',
-            },
-            goals: {
-              en: Array.isArray(p.goals?.en)
-                ? p.goals.en.filter((item): item is string => typeof item === 'string')
-                : [],
-              ar: Array.isArray(p.goals?.ar)
-                ? p.goals.ar.filter((item): item is string => typeof item === 'string')
-                : [],
-            },
-            features: {
-              en: Array.isArray(p.features?.en)
-                ? p.features.en.filter((item): item is string => typeof item === 'string')
-                : [],
-              ar: Array.isArray(p.features?.ar)
-                ? p.features.ar.filter((item): item is string => typeof item === 'string')
-                : [],
-            },
-            results: {
-              en: Array.isArray(p.results?.en)
-                ? p.results.en.filter((item): item is string => typeof item === 'string')
-                : [],
-              ar: Array.isArray(p.results?.ar)
-                ? p.results.ar.filter((item): item is string => typeof item === 'string')
-                : [],
-            },
-          }))
-      : INITIAL_PROJECTS;
-
-    const certificates = Array.isArray(parsed.certificates)
-      ? parsed.certificates
-          .filter((c): c is CertificateItem => Boolean(c && typeof c === 'object' && c.id && c.name))
-          .map((c) => ({
-            ...c,
-            image: sanitizePersistedUrl(
-              c.image,
-              '/src/assets/images/project_churn_analytics_1798471096189.jpg'
-            ),
-          }))
-      : INITIAL_CERTIFICATES;
-
-    // Filter out unsafe or expired blob: media entries so broken tiles never survive page reload
-    const media = Array.isArray(parsed.media)
-      ? parsed.media.filter(
-          (m): m is MediaAsset =>
-            Boolean(
-              m &&
-                typeof m === 'object' &&
-                m.id &&
-                typeof m.url === 'string' &&
-                isSafeImageSrc(m.url, { allowBlob: false })
-            )
-        )
-      : INITIAL_MEDIA;
-
-    return {
-      profile: mergeProfile(parsed.profile),
-      projects,
-      skills: Array.isArray(parsed.skills)
-        ? parsed.skills.filter((k): k is SkillItem => Boolean(k && typeof k === 'object' && k.id && k.name))
-        : INITIAL_SKILLS,
-      certificates,
-      education: Array.isArray(parsed.education)
-        ? parsed.education.filter((e): e is EducationItem => Boolean(e && typeof e === 'object' && e.id && e.institution))
-        : INITIAL_EDUCATION,
-      media,
-      settings: mergeSettings(parsed.settings),
-      activity: Array.isArray(parsed.activity) ? parsed.activity : INITIAL_ACTIVITY,
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
-}
-
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<PortfolioStoreState>(() => loadState());
+  const [state, setState] = useState<PortfolioStoreState>(EMPTY_STATE);
+  const [loading, setLoading] = useState<LoadingMap>(INITIAL_LOADING);
+  const [errors, setErrors] = useState<ErrorMap>(INITIAL_ERRORS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const apiDatesRef = useRef<
     Record<string, { startDate?: string; endDate?: string | null; issueDate?: string | null }>
   >({});
+
+  const setResourceLoading = (key: ResourceKey, value: boolean) => {
+    setLoading((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const setResourceError = (key: ResourceKey, value: string | null) => {
+    setErrors((prev) => ({ ...prev, [key]: value }));
+  };
 
   // Load site settings from Django API on startup.
   useEffect(() => {
@@ -234,6 +131,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       owner_email: string;
     };
 
+    setResourceLoading('settings', true);
     apiRequest<ApiSiteSettings>('/settings/')
       .then((apiSettings) => {
         if (!isActive || !apiSettings || typeof apiSettings !== 'object') return;
@@ -249,10 +147,15 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             ownerEmail: apiSettings.owner_email ?? '',
           },
         }));
+        setResourceError('settings', null);
         setSettingsLoaded(true);
       })
       .catch((error: unknown) => {
-        console.warn('Could not load site settings from Django API; using local data.', error);
+        if (!isActive) return;
+        setResourceError('settings', error instanceof Error ? error.message : 'Could not load site settings.');
+      })
+      .finally(() => {
+        if (isActive) setResourceLoading('settings', false);
       });
 
     return () => {
@@ -273,13 +176,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
     const imageUrl = (value: string | null | undefined) => value ? new URL(value, API_ORIGIN).toString() : '';
     const loadProjects = async () => {
+      setResourceLoading('projects', true);
       try {
         const records = await apiRequest<ApiProject[]>('/projects/');
         if (!isActive || !Array.isArray(records)) return;
-        if (records.length === 0) {
-          setState((current) => ({ ...current, projects: [] }));
-          return;
-        }
         const mapped: ProjectItem[] = records.map((item) => ({
           id: String(item.id), slug: item.slug,
           title: { en: item.title_en, ar: item.title_ar || item.title_en },
@@ -297,8 +197,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           featured: item.is_featured, status: item.status, year: item.year || '', isSample: false,
         }));
         setState((current) => ({ ...current, projects: mapped }));
+        setResourceError('projects', null);
       } catch (error) {
-        console.warn('Could not load projects from Django API; keeping current data.', error);
+        if (!isActive) return;
+        setResourceError('projects', error instanceof Error ? error.message : 'Could not load projects.');
+      } finally {
+        if (isActive) setResourceLoading('projects', false);
       }
     };
     const refresh = () => { void loadProjects(); };
@@ -333,6 +237,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       tools: 'Tools & Technologies',
     };
 
+    setResourceLoading('skills', true);
     apiRequest<ApiSkill[]>('/skills/')
       .then((apiSkills) => {
         if (!isActive || !Array.isArray(apiSkills)) return;
@@ -349,9 +254,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           ...current,
           skills: mappedSkills,
         }));
+        setResourceError('skills', null);
       })
       .catch((error: unknown) => {
-        console.warn('Could not load skills from Django API; using local data.', error);
+        if (!isActive) return;
+        setResourceError('skills', error instanceof Error ? error.message : 'Could not load skills.');
+      })
+      .finally(() => {
+        if (isActive) setResourceLoading('skills', false);
       });
 
     return () => {
@@ -383,6 +293,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    setResourceLoading('certificates', true);
     apiRequest<ApiCertificate[]>('/certificates/')
       .then((apiCertificates) => {
         if (!isActive || !Array.isArray(apiCertificates)) return;
@@ -408,9 +319,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           ...current,
           certificates: mappedCertificates,
         }));
+        setResourceError('certificates', null);
       })
       .catch((error: unknown) => {
-        console.warn('Could not load certificates from Django API; using local data.', error);
+        if (!isActive) return;
+        setResourceError('certificates', error instanceof Error ? error.message : 'Could not load certificates.');
+      })
+      .finally(() => {
+        if (isActive) setResourceLoading('certificates', false);
       });
 
     return () => {
@@ -429,6 +345,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       start_date: string; end_date: string | null; is_current: boolean; display_order: number;
     };
 
+    setResourceLoading('education', true);
     apiRequest<ApiEducation[]>('/education/')
       .then((apiEducation) => {
         if (!isActive || !Array.isArray(apiEducation)) return;
@@ -465,9 +382,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           ...current,
           education: mappedEducation,
         }));
+        setResourceError('education', null);
       })
       .catch((error: unknown) => {
-        console.warn('Could not load education from Django API; using local data.', error);
+        if (!isActive) return;
+        setResourceError('education', error instanceof Error ? error.message : 'Could not load education.');
+      })
+      .finally(() => {
+        if (isActive) setResourceLoading('education', false);
       });
 
     return () => {
@@ -506,6 +428,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       profile_image: string | null;
     };
 
+    setResourceLoading('profile', true);
     apiRequest<ApiProfile>('/profile/')
       .then((apiProfile) => {
         if (!isActive || !apiProfile || typeof apiProfile !== 'object') return;
@@ -561,9 +484,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             linkedinUrl: apiProfile.linkedin_url ?? '',
           },
         }));
+        setResourceError('profile', null);
       })
       .catch((error: unknown) => {
-        console.warn('Could not load profile from Django API; using local data.', error);
+        if (!isActive) return;
+        setResourceError('profile', error instanceof Error ? error.message : 'Could not load profile.');
+      })
+      .finally(() => {
+        if (isActive) setResourceLoading('profile', false);
       });
 
     return () => {
@@ -613,14 +541,6 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors in restricted preview browsers
-    }
-  }, [state]);
-
   const pushActivity = (
     current: ActivityEntry[],
     en: string,
@@ -639,6 +559,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const value: PortfolioContextValue = {
     ...state,
     settingsLoaded,
+    loading,
+    errors,
     updateProfile: async (next, imageFile) => {
       const formData = new FormData();
       formData.append('full_name', next.fullName.en.trim());
@@ -944,16 +866,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Saved site settings', 'تم حفظ إعدادات الموقع', persisted.siteTitle),
       }));
     },
-    resetAllSampleData: () => {
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // Ignore restricted storage errors
-      }
-      setState(DEFAULT_STATE);
-    },
   };
-
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;
 }
 

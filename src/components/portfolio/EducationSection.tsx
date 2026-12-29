@@ -1,13 +1,14 @@
 import { GraduationCap, MapPin } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { SectionStatus } from './SectionStatus';
 
 interface EducationSectionProps {
   lang: LangMode;
 }
 
 export function EducationSection({ lang }: EducationSectionProps) {
-  const { education } = usePortfolio();
+  const { education, loading, errors } = usePortfolio();
   const isRtl = lang === 'ar';
   const sorted = [...education].sort((a, b) => a.order - b.order);
 
@@ -36,7 +37,15 @@ export function EducationSection({ lang }: EducationSectionProps) {
           </h2>
         </div>
 
-        {sorted.length === 0 ? (
+        {loading.education || errors.education ? (
+          <SectionStatus
+            loading={loading.education}
+            error={errors.education}
+            lang={lang}
+            resourceEn="education records"
+            resourceAr="سجلات التعليم"
+          />
+        ) : sorted.length === 0 ? (
           <div className="py-16 text-center border border-dashed border-[var(--ye-border)] text-[var(--ye-muted)]">
             {lang === 'en'
               ? 'No education records added yet. Add records from the Admin Dashboard.'

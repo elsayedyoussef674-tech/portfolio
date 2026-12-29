@@ -170,6 +170,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
 
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const mainImageFile = useRef<File | null>(null);
+  const removeMainImage = useRef(false);
   const galleryImageFiles = useRef<Array<{ file: File; previewUrl: string }>>([]);
   const [techInput, setTechInput] = useState('');
   const [formError, setFormError] = useState('');
@@ -233,6 +234,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
         }
       : EMPTY_PROJECT();
     mainImageFile.current = null;
+    removeMainImage.current = false;
     galleryImageFiles.current = [];
     setEditing(next);
     setTechInput(next.technologies.join(', '));
@@ -251,6 +253,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
     const url = URL.createObjectURL(file);
     if (target === 'main') {
       mainImageFile.current = file;
+      removeMainImage.current = false;
       setEditing({ ...editing, image: url });
     } else {
       galleryImageFiles.current = [...galleryImageFiles.current, { file, previewUrl: url }];
@@ -326,7 +329,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       },
       }, mainImageFile.current, galleryImageFiles.current
         .filter((item) => editing.gallery.includes(item.previewUrl))
-        .map((item) => item.file));
+        .map((item) => item.file), removeMainImage.current);
       setEditing(null);
       notify(lang === 'en' ? 'Project saved to database.' : 'تم حفظ المشروع في قاعدة البيانات.');
     } catch (error) {
@@ -854,6 +857,20 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                           onChange={(e) => handleFilePreview(e, 'main')}
                         />
                       </label>
+                      {editing.image && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mainImageFile.current = null;
+                            removeMainImage.current = true;
+                            setEditing({ ...editing, image: '' });
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-rose-500/50 text-rose-500 hover:bg-rose-500/10"
+                        >
+                          <X className="w-4 h-4" />
+                          <span>{lang === 'en' ? 'Remove Main Image' : 'إزالة الصورة الرئيسية'}</span>
+                        </button>
+                      )}
                       <label className="inline-flex items-center gap-2 px-4 py-2 text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] cursor-pointer">
                         <Plus className="w-4 h-4 text-[var(--ye-accent)]" />
                         <span>{lang === 'en' ? 'Add Screenshot' : 'إضافة لقطة شاشة'}</span>

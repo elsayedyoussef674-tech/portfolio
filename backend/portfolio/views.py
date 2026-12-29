@@ -136,6 +136,20 @@ class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
     def perform_destroy(self, instance):
+        from rest_framework.exceptions import ValidationError
+        from django.conf import settings
+        from .models import Project
+
+        file_url = instance.file.url
+        request = self.request
+        absolute_url = request.build_absolute_uri(file_url) if request else file_url
+        for project in Project.objects.only("id", "gallery").iterator():
+            gallery_urls = project.gallery if isinstance(project.gallery, list) else []
+            if file_url in gallery_urls or absolute_url in gallery_urls:
+                raise ValidationError({
+                    "file": "This image is used in a project gallery. Remove it from the project first."
+                })
+
         instance.file.delete(save=False)
         instance.delete()
 

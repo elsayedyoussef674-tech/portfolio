@@ -88,7 +88,7 @@ function mergeProfile(raw: unknown): ProfileData {
     interests: { ...INITIAL_PROFILE.interests, ...p.interests },
     careerGoals: { ...INITIAL_PROFILE.careerGoals, ...p.careerGoals },
     approach: { ...INITIAL_PROFILE.approach, ...p.approach },
-    email: typeof p.email === 'string' && p.email.trim() ? p.email : INITIAL_PROFILE.email,
+    email: typeof p.email === 'string' ? p.email : INITIAL_PROFILE.email,
     location: { ...INITIAL_PROFILE.location, ...p.location },
     githubUrl: typeof p.githubUrl === 'string' ? p.githubUrl : INITIAL_PROFILE.githubUrl,
     linkedinUrl: typeof p.linkedinUrl === 'string' ? p.linkedinUrl : INITIAL_PROFILE.linkedinUrl,
@@ -513,53 +513,52 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setState((current) => ({
           ...current,
           profile: {
-            ...current.profile,
             fullName: {
-              en: apiProfile.full_name || current.profile.fullName.en,
-              ar: apiProfile.full_name_ar || current.profile.fullName.ar,
+              en: apiProfile.full_name ?? '',
+              ar: apiProfile.full_name_ar ?? '',
             },
             title: {
-              en: apiProfile.role_en || current.profile.title.en,
-              ar: apiProfile.role_ar || current.profile.title.ar,
+              en: apiProfile.role_en ?? '',
+              ar: apiProfile.role_ar ?? '',
             },
             heroDescription: {
-              en: apiProfile.bio_en || current.profile.heroDescription.en,
-              ar: apiProfile.bio_ar || current.profile.heroDescription.ar,
+              en: apiProfile.bio_en ?? '',
+              ar: apiProfile.bio_ar ?? '',
             },
             aboutHeadline: {
-              en: apiProfile.about_en || current.profile.aboutHeadline.en,
-              ar: apiProfile.about_ar || current.profile.aboutHeadline.ar,
+              en: apiProfile.about_en ?? '',
+              ar: apiProfile.about_ar ?? '',
             },
             aboutIntro: {
-              en: apiProfile.about_intro_en || current.profile.aboutIntro.en,
-              ar: apiProfile.about_intro_ar || current.profile.aboutIntro.ar,
+              en: apiProfile.about_intro_en ?? '',
+              ar: apiProfile.about_intro_ar ?? '',
             },
             academicBackground: {
-              en: apiProfile.academic_background_en || current.profile.academicBackground.en,
-              ar: apiProfile.academic_background_ar || current.profile.academicBackground.ar,
+              en: apiProfile.academic_background_en ?? '',
+              ar: apiProfile.academic_background_ar ?? '',
             },
             interests: {
-              en: apiProfile.interests_en || current.profile.interests.en,
-              ar: apiProfile.interests_ar || current.profile.interests.ar,
+              en: apiProfile.interests_en ?? '',
+              ar: apiProfile.interests_ar ?? '',
             },
             careerGoals: {
-              en: apiProfile.career_goals_en || current.profile.careerGoals.en,
-              ar: apiProfile.career_goals_ar || current.profile.careerGoals.ar,
+              en: apiProfile.career_goals_en ?? '',
+              ar: apiProfile.career_goals_ar ?? '',
             },
             approach: {
-              en: apiProfile.approach_en || current.profile.approach.en,
-              ar: apiProfile.approach_ar || current.profile.approach.ar,
+              en: apiProfile.approach_en ?? '',
+              ar: apiProfile.approach_ar ?? '',
             },
             location: {
-              en: apiProfile.location_en || current.profile.location.en,
-              ar: apiProfile.location_ar || current.profile.location.ar,
+              en: apiProfile.location_en ?? '',
+              ar: apiProfile.location_ar ?? '',
             },
             profileImage: apiProfile.profile_image
               ? new URL(apiProfile.profile_image, API_ORIGIN).toString()
-              : current.profile.profileImage,
-            email: apiProfile.email || current.profile.email,
-            githubUrl: apiProfile.github_url || current.profile.githubUrl,
-            linkedinUrl: apiProfile.linkedin_url || current.profile.linkedinUrl,
+              : '',
+            email: apiProfile.email ?? '',
+            githubUrl: apiProfile.github_url ?? '',
+            linkedinUrl: apiProfile.linkedin_url ?? '',
           },
         }));
       })
@@ -667,7 +666,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       formData.append('linkedin_url', next.linkedinUrl.trim());
       if (imageFile) formData.append('profile_image', imageFile);
       const saved = await apiUpload<{ profile_image: string | null }>('/profile/', 'PATCH', formData);
-      const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, API_ORIGIN).toString() : next.profileImage };
+      const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, API_ORIGIN).toString() : '' };
       setState((s) => ({ ...s, profile: persisted,
         activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en) }));
     },

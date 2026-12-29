@@ -486,11 +486,13 @@ export function AdminPortal({
 
             {/* Account Preview */}
             <div className="hidden md:flex items-center gap-2.5 ps-2 border-s border-[var(--ye-border)]">
-              <img
-                src={profile.profileImage}
-                alt={profile.fullName[lang]}
-                className="w-7 h-7 rounded-full object-cover object-[50%_18%] bg-[#061014]"
-              />
+              {profile.profileImage && (
+                <img
+                  src={profile.profileImage}
+                  alt={profile.fullName[lang]}
+                  className="w-7 h-7 rounded-full object-cover object-[50%_18%] bg-[#061014]"
+                />
+              )}
               <span className="text-[12.5px] font-medium truncate max-w-[130px]">
                 {profile.fullName[lang]}
               </span>

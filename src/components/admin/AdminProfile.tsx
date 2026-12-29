@@ -34,7 +34,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
       setError(lang === 'en' ? 'Full name (EN) is required.' : 'الاسم الكامل بالإنجليزية مطلوب.');
       return;
     }
-    if (!isValidEmail(draft.email)) {
+    if (draft.email.trim() && !isValidEmail(draft.email)) {
       setError(lang === 'en' ? 'Please enter a valid email address.' : 'يرجى إدخال بريد إلكتروني صحيح.');
       return;
     }

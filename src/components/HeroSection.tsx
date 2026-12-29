@@ -387,14 +387,16 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
                 <Linkedin className="w-4 h-4" strokeWidth={1.75} />
               </MagneticButton>
             )}
-            <MagneticButton
-              href={`mailto:${profile.email}`}
-              ariaLabel="Email Youssef Elsayed"
-              strength={0.3}
-              className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
-            >
-              <Mail className="w-4 h-4" strokeWidth={1.75} />
-            </MagneticButton>
+            {profile.email.trim() && (
+              <MagneticButton
+                href={`mailto:${profile.email}`}
+                ariaLabel="Email Youssef Elsayed"
+                strength={0.3}
+                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+              >
+                <Mail className="w-4 h-4" strokeWidth={1.75} />
+              </MagneticButton>
+            )}
           </div>
         </div>
       </div>

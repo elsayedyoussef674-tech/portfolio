@@ -350,3 +350,36 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(Education.objects.get().institution_ar, "جامعة الإسكندرية الأهلية")
         self.assertEqual(Project.objects.count(), 0)
         self.assertEqual(Certificate.objects.count(), 0)
+
+    def test_profile_allows_clearing_optional_fields(self):
+        self.authenticate_admin()
+        Profile.objects.create(
+            full_name="Youssef",
+            email="y@example.com",
+            github_url="https://github.com/example",
+            linkedin_url="https://linkedin.com/in/example",
+            location_en="Alexandria",
+        )
+        patched = self.client.patch(
+            "/api/profile/",
+            {
+                "email": "",
+                "github_url": "",
+                "linkedin_url": "",
+                "location_en": "",
+            },
+            format="json",
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.data["email"], "")
+        self.assertEqual(patched.data["github_url"], "")
+        self.assertEqual(patched.data["linkedin_url"], "")
+        self.assertEqual(patched.data["location_en"], "")
+
+        self.client.force_authenticate(None)
+        fetched = self.client.get("/api/profile/")
+        self.assertEqual(fetched.status_code, 200)
+        self.assertEqual(fetched.data["email"], "")
+        self.assertEqual(fetched.data["github_url"], "")
+        self.assertEqual(fetched.data["linkedin_url"], "")
+        self.assertEqual(fetched.data["location_en"], "")

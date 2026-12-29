@@ -32,7 +32,7 @@ export function ManifestoAndAbout({ theme, lang }: ManifestoAndAboutProps) {
       title: lang === 'en' ? 'Problem-Solving Approach' : 'منهجية حل المشكلات',
       body: profile.approach[lang],
     },
-  ];
+  ].filter((item) => item.body.trim().length > 0);
 
   const accentColor = isDark ? '#007668' : '#00D6C0';
   const dividerColor = isDark ? 'rgba(6,16,20,0.14)' : 'rgba(255,255,255,0.14)';

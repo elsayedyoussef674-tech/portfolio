@@ -87,18 +87,22 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
             </p>
 
             <div className="space-y-4 pt-4 border-t border-[var(--ye-border)] text-[14px]">
-              <a
-                href={`mailto:${profile.email}`}
-                className="flex items-center gap-3 text-[var(--ye-text)] hover:text-[var(--ye-accent)] transition-colors"
-              >
-                <Mail className="w-4 h-4 text-[var(--ye-accent)] shrink-0" />
-                <span>{profile.email}</span>
-              </a>
+              {profile.email.trim() && (
+                <a
+                  href={`mailto:${profile.email}`}
+                  className="flex items-center gap-3 text-[var(--ye-text)] hover:text-[var(--ye-accent)] transition-colors"
+                >
+                  <Mail className="w-4 h-4 text-[var(--ye-accent)] shrink-0" />
+                  <span>{profile.email}</span>
+                </a>
+              )}
 
-              <div className="flex items-center gap-3 text-[var(--ye-muted)]">
-                <MapPin className="w-4 h-4 text-[var(--ye-accent)] shrink-0" />
-                <span>{profile.location[lang]}</span>
-              </div>
+              {profile.location[lang].trim() && (
+                <div className="flex items-center gap-3 text-[var(--ye-muted)]">
+                  <MapPin className="w-4 h-4 text-[var(--ye-accent)] shrink-0" />
+                  <span>{profile.location[lang]}</span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {isSafeHttpUrl(profile.githubUrl) && (
@@ -113,7 +117,7 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                   </a>
                 )}
 
-                {isSafeHttpUrl(profile.linkedinUrl) ? (
+                {isSafeHttpUrl(profile.linkedinUrl) && (
                   <a
                     href={profile.linkedinUrl}
                     target="_blank"
@@ -123,11 +127,6 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                     <Linkedin className="w-4 h-4" />
                     <span>LinkedIn</span>
                   </a>
-                ) : (
-                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] text-[var(--ye-muted)] border border-dashed border-[var(--ye-border)]">
-                    <Linkedin className="w-4 h-4 opacity-60" />
-                    <span>{lang === 'en' ? 'LinkedIn (add in Admin)' : 'LinkedIn (أضف الرابط)'}</span>
-                  </span>
                 )}
               </div>
             </div>

@@ -1,17 +1,14 @@
-const API_BASE_URL = 'http://' + window.location.hostname + ':8000/api';
-
-function readCookie(name: string): string | null {
-  const prefix = name + '=';
-  const cookie = document.cookie.split('; ').find((item) => item.startsWith(prefix));
-  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
-}
+const API_BASE_URL: string = (
+  import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000/api`
+).replace(/\/+$/, '');
+export const API_ORIGIN = new URL(API_BASE_URL, window.location.origin).origin;
 
 async function ensureCsrfCookie(): Promise<string> {
   const response = await fetch(API_BASE_URL + '/auth/csrf/', { method: 'GET', credentials: 'include' });
   if (!response.ok) throw new Error('Could not initialize secure session. Please refresh and try again.');
-  const token = readCookie('csrftoken');
-  if (!token) throw new Error('Security token unavailable. Please refresh and try again.');
-  return token;
+  const { csrfToken } = await response.json();
+  if (!csrfToken) throw new Error('Security token unavailable. Please refresh and try again.');
+  return csrfToken;
 }
 
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {

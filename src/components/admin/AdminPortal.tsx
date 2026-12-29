@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Award,
+  Tags,
   Bell,
   Mail,
   ExternalLink,
@@ -26,6 +27,7 @@ import { usePortfolio } from '../../context/PortfolioContext';
 import { AdminLogin } from './AdminLogin';
 import { AdminOverview, AdminSection } from './AdminOverview';
 import { AdminProjects } from './AdminProjects';
+import { AdminCategories } from './AdminCategories';
 import { AdminSkills } from './AdminSkills';
 import { AdminCertificates } from './AdminCertificates';
 import { AdminEducation } from './AdminEducation';
@@ -129,6 +131,7 @@ export function AdminPortal({
   }[] = [
     { id: 'overview', label: { en: 'Overview', ar: 'نظرة عامة' }, icon: LayoutDashboard },
     { id: 'projects', label: { en: 'Projects', ar: 'المشاريع' }, icon: FolderKanban },
+    { id: 'categories', label: { en: 'Categories', ar: 'التصنيفات' }, icon: Tags },
     { id: 'skills', label: { en: 'Skills', ar: 'المهارات' }, icon: Wrench },
     { id: 'certificates', label: { en: 'Certifications', ar: 'الشهادات' }, icon: Award },
     { id: 'education', label: { en: 'Education', ar: 'التعليم' }, icon: GraduationCap },
@@ -146,6 +149,8 @@ export function AdminPortal({
         return <AdminOverview lang={lang} onNavigate={setSection} />;
       case 'projects':
         return <AdminProjects lang={lang} />;
+      case 'categories':
+        return <AdminCategories lang={lang} />;
       case 'skills':
         return <AdminSkills lang={lang} />;
       case 'certificates':

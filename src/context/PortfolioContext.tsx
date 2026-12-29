@@ -288,7 +288,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
     apiRequest<ApiSkill[]>('/skills/')
       .then((apiSkills) => {
-        if (!isActive || !Array.isArray(apiSkills) || apiSkills.length === 0) return;
+        if (!isActive || !Array.isArray(apiSkills)) return;
 
         const mappedSkills: SkillItem[] = apiSkills.map((skill) => ({
           id: String(skill.id),
@@ -337,7 +337,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
     apiRequest<ApiCertificate[]>('/certificates/')
       .then((apiCertificates) => {
-        if (!isActive || !Array.isArray(apiCertificates) || apiCertificates.length === 0) return;
+        if (!isActive || !Array.isArray(apiCertificates)) return;
 
         const mappedCertificates: CertificateItem[] = apiCertificates.map((certificate) => ({
           id: String(certificate.id),
@@ -383,7 +383,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
     apiRequest<ApiEducation[]>('/education/')
       .then((apiEducation) => {
-        if (!isActive || !Array.isArray(apiEducation) || apiEducation.length === 0) return;
+        if (!isActive || !Array.isArray(apiEducation)) return;
 
         const mappedEducation: EducationItem[] = apiEducation.map((education) => ({
           id: String(education.id),

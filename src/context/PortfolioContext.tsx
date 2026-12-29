@@ -705,7 +705,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     upsertProject: async (project, imageFile, galleryFiles = []) => {
       const categories = await apiRequest<Array<{ id: number; name_en: string }>>('/categories/');
       const category = categories.find((item) => item.name_en === project.category);
-      if (!category) throw new Error('Project category was not found. Add it in Django Admin first.');
+      if (!category) throw new Error('Project category was not found. Create it from the Categories section in the Admin Dashboard first.');
       const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
       const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
       const isExisting = /^\\d+$/.test(project.id);

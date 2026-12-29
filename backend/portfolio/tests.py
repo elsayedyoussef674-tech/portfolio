@@ -6,10 +6,11 @@ from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings
+from .models import Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings, Skill
 
 
 @override_settings(
@@ -325,3 +326,27 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(cert_patch.status_code, 200)
         cert.refresh_from_db()
         self.assertEqual(str(cert.issue_date), "2025-05-20")
+
+    def test_seed_portfolio_is_idempotent_and_preserves_existing_values(self):
+        Profile.objects.create(full_name="Existing Name", email="custom@example.com")
+        Skill.objects.create(name_en="Python", category=Skill.SkillCategory.TOOLS, icon="Terminal", display_order=99)
+
+        call_command("seed_portfolio")
+        call_command("seed_portfolio")
+
+        self.assertEqual(Profile.objects.count(), 1)
+        profile = Profile.objects.get()
+        self.assertEqual(profile.full_name, "Existing Name")
+        self.assertEqual(profile.email, "custom@example.com")
+
+        self.assertEqual(SiteSettings.objects.count(), 1)
+        self.assertEqual(ProjectCategory.objects.count(), 4)
+        self.assertEqual(Skill.objects.count(), 12)
+        python_skill = Skill.objects.get(name_en="Python")
+        self.assertEqual(python_skill.display_order, 99)
+        self.assertEqual(python_skill.category, Skill.SkillCategory.TOOLS)
+
+        self.assertEqual(Education.objects.count(), 1)
+        self.assertEqual(Education.objects.get().institution_ar, "جامعة الإسكندرية الأهلية")
+        self.assertEqual(Project.objects.count(), 0)
+        self.assertEqual(Certificate.objects.count(), 0)

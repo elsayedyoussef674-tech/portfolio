@@ -63,7 +63,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         elif old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
             old_thumbnail.delete(save=False)
 
-        if old_cover_image and old_cover_image.name != updated.cover_image.name:
+        if old_cover_image and (not updated.cover_image or old_cover_image.name != updated.cover_image.name):
             old_cover_image.delete(save=False)
 
         return updated

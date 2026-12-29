@@ -550,13 +550,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((error: unknown) => {
         console.warn('Could not load media library from Django API; using local data.', error);
-      });;
+      });
     const refreshMedia = () => { void loadMedia(); };
     refreshMedia();
     window.addEventListener('portfolio:refresh-media', refreshMedia);
 
     return () => {
       isActive = false;
+      window.removeEventListener('portfolio:refresh-media', refreshMedia);
     };
   }, []);
 

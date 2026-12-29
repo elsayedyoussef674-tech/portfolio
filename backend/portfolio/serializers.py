@@ -91,6 +91,12 @@ class ProjectSerializer(serializers.ModelSerializer):
         old_thumbnail = instance.thumbnail
         old_cover_image = instance.cover_image
         replacing_thumbnail = "thumbnail" in validated_data
+
+        # Removing the main image must also clear the cover; otherwise the cover
+        # image is displayed as a fallback in the public project card.
+        if remove_thumbnail and not replacing_thumbnail:
+            validated_data["cover_image"] = None
+
         updated = super().update(instance, validated_data)
 
         if remove_thumbnail and not replacing_thumbnail:

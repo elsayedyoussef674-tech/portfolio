@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpLeft, ArrowUpRight, Github, Search } from 'lucide-react';
-import { CATEGORY_LABELS, PROJECT_CATEGORIES, ProjectCategory } from '../../data/portfolioData';
+import { PROJECT_CATEGORIES, ProjectCategory, categoryLabel } from '../../data/portfolioData';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { isSafeHttpUrl } from '../../utils/validation';
@@ -24,6 +24,11 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
   const published = useMemo(
     () => projects.filter((p) => p.status === 'published'),
     [projects]
+  );
+
+  const categories = useMemo(
+    () => Array.from(new Set<ProjectCategory>([...PROJECT_CATEGORIES, ...published.map((p) => p.category)])),
+    [published]
   );
 
   const filtered = useMemo(() => {
@@ -113,7 +118,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
             >
               {lang === 'en' ? 'All' : 'الكل'}
             </button>
-            {PROJECT_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -127,7 +132,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                     : 'border border-[var(--ye-border)] text-[var(--ye-muted)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-text)]'
                 }`}
               >
-                {CATEGORY_LABELS[cat][lang]}
+                {categoryLabel(cat, lang)}
               </button>
             ))}
           </div>
@@ -181,7 +186,7 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ye-muted)]">
                     <span className="font-semibold text-[var(--ye-accent)]">
-                      {CATEGORY_LABELS[project.category][lang]}
+                      {categoryLabel(project.category, lang)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">{project.year}</span>

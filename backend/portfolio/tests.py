@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile
+from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile, SiteSettings
 
 
 @override_settings(
@@ -200,3 +200,48 @@ class SecurityAndRegressionTests(TestCase):
             deleted = self.client.delete(f"/api/certificates/{certificate.pk}/")
             self.assertEqual(deleted.status_code, 204)
             self.assertFalse(os.path.exists(second))
+
+    def test_site_settings_public_read_and_admin_update(self):
+        public_get = self.client.get("/api/settings/")
+        self.assertEqual(public_get.status_code, 200)
+        self.assertEqual(public_get.data["default_language"], "en")
+        self.assertEqual(public_get.data["default_theme"], "dark")
+
+        anon_patch = self.client.patch(
+            "/api/settings/",
+            {"site_title": "Hacked Title"},
+            format="json",
+        )
+        self.assertEqual(anon_patch.status_code, 403)
+
+        self.authenticate_admin()
+        invalid_patch = self.client.patch(
+            "/api/settings/",
+            {"site_title": "   "},
+            format="json",
+        )
+        self.assertEqual(invalid_patch.status_code, 400)
+
+        valid_patch = self.client.patch(
+            "/api/settings/",
+            {
+                "site_title": "Youssef Portfolio",
+                "site_tagline": "Data & AI",
+                "default_language": "ar",
+                "default_theme": "light",
+                "meta_description": "Custom description",
+                "meta_keywords": "AI, Data",
+                "owner_email": "owner@example.com",
+            },
+            format="json",
+        )
+        self.assertEqual(valid_patch.status_code, 200)
+        self.assertEqual(SiteSettings.objects.count(), 1)
+
+        self.client.force_authenticate(None)
+        public_after = self.client.get("/api/settings/")
+        self.assertEqual(public_after.status_code, 200)
+        self.assertEqual(public_after.data["site_title"], "Youssef Portfolio")
+        self.assertEqual(public_after.data["default_language"], "ar")
+        self.assertEqual(public_after.data["default_theme"], "light")
+        self.assertEqual(public_after.data["meta_description"], "Custom description")

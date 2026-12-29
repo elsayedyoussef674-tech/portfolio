@@ -16,6 +16,27 @@ import { AdminPortal } from './components/admin/AdminPortal';
 
 type AppView = 'home' | 'projects' | 'project-details' | 'admin';
 
+const VISITOR_THEME_KEY = 'ye_visitor_theme';
+const VISITOR_LANG_KEY = 'ye_visitor_lang';
+
+function readVisitorTheme(): ThemeMode | null {
+  try {
+    const value = localStorage.getItem(VISITOR_THEME_KEY);
+    return value === 'dark' || value === 'light' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function readVisitorLang(): LangMode | null {
+  try {
+    const value = localStorage.getItem(VISITOR_LANG_KEY);
+    return value === 'en' || value === 'ar' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function updateMetaTag(
   attr: 'name' | 'property',
   key: string,
@@ -41,9 +62,9 @@ function readMetaContent(attr: 'name' | 'property', key: string): string {
 }
 
 function AppShell() {
-  const { settings } = usePortfolio();
-  const [theme, setTheme] = useState<ThemeMode>(() => settings.defaultTheme);
-  const [lang, setLang] = useState<LangMode>(() => settings.defaultLanguage);
+  const { settings, settingsLoaded } = usePortfolio();
+  const [theme, setTheme] = useState<ThemeMode>(() => readVisitorTheme() ?? settings.defaultTheme);
+  const [lang, setLang] = useState<LangMode>(() => readVisitorLang() ?? settings.defaultLanguage);
   const [view, setView] = useState<AppView>(() =>
     // Password reset emails return to "/" with this query parameter.
     new URLSearchParams(window.location.search).get('reset_password') === '1' ? 'admin' : 'home'
@@ -87,14 +108,28 @@ function AppShell() {
   }, [lang]);
 
   useEffect(() => {
+    if (!settingsLoaded) return;
+    if (readVisitorTheme() === null) {
+      setTheme(settings.defaultTheme);
+    }
+    if (readVisitorLang() === null) {
+      setLang(settings.defaultLanguage);
+    }
+  }, [settingsLoaded, settings.defaultTheme, settings.defaultLanguage]);
+
+  useEffect(() => {
     const fallback = fallbackMetaRef.current;
     if (!fallback) return;
 
     const nextTitle = settings.siteTitle.trim();
     const nextDescription = settings.metaDescription.trim();
+    const nextKeywords = settings.metaKeywords.trim();
 
     document.title = nextTitle || fallback.title;
     updateMetaTag('name', 'description', nextDescription || fallback.description);
+    if (nextKeywords) {
+      updateMetaTag('name', 'keywords', nextKeywords);
+    }
     updateMetaTag('property', 'og:title', nextTitle || fallback.ogTitle || fallback.title);
     updateMetaTag(
       'property',
@@ -107,9 +142,27 @@ function AppShell() {
       'twitter:description',
       nextDescription || fallback.twitterDescription || fallback.description
     );
-  }, [settings.siteTitle, settings.metaDescription]);
+  }, [settings.siteTitle, settings.metaDescription, settings.metaKeywords]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleTheme = () =>
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(VISITOR_THEME_KEY, next);
+      } catch {
+        // Ignore restricted storage errors
+      }
+      return next;
+    });
+
+  const handleSelectLang = useCallback((next: LangMode) => {
+    try {
+      localStorage.setItem(VISITOR_LANG_KEY, next);
+    } catch {
+      // Ignore restricted storage errors
+    }
+    setLang(next);
+  }, []);
 
   const handleNavigateHomeSection = useCallback(
     (sectionId: string) => {
@@ -160,7 +213,7 @@ function AppShell() {
             theme={theme}
             lang={lang}
             onToggleTheme={toggleTheme}
-            onSelectLang={setLang}
+            onSelectLang={handleSelectLang}
             onExitAdmin={() => {
               setView('home');
               window.scrollTo({ top: 0, behavior: 'auto' });
@@ -172,7 +225,7 @@ function AppShell() {
               theme={theme}
               lang={lang}
               onToggleTheme={toggleTheme}
-              onSelectLang={setLang}
+              onSelectLang={handleSelectLang}
               activeView={view}
               onNavigateHomeSection={handleNavigateHomeSection}
             />

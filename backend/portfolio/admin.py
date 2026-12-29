@@ -8,6 +8,7 @@ from .models import (
     Education,
     ContactMessage,
     MediaAsset,
+    SiteSettings,
 )
 
 
@@ -95,3 +96,9 @@ class ContactMessageAdmin(admin.ModelAdmin):
     readonly_fields = ("name", "email", "subject", "message", "created_at")
 
     ordering = ("-created_at",)
+
+
+@admin.register(SiteSettings)
+class SiteSettingsAdmin(admin.ModelAdmin):
+    list_display = ("site_title", "default_language", "default_theme", "updated_at")
+    readonly_fields = ("updated_at",)

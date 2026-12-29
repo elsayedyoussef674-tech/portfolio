@@ -12,6 +12,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [resetNotice, setResetNotice] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -32,19 +33,26 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
     timerRef.current = window.setTimeout(() => setSaved(false), 2600);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!draft.siteTitle.trim()) {
       setError(lang === 'en' ? 'Site title is required.' : 'عنوان الموقع مطلوب.');
       return;
     }
-    updateSettings({
-      ...draft,
-      siteTitle: draft.siteTitle.trim(),
-      siteTagline: draft.siteTagline.trim(),
-    });
-    flashSaved(false);
+    setIsSaving(true);
+    try {
+      await updateSettings({
+        ...draft,
+        siteTitle: draft.siteTitle.trim(),
+        siteTagline: draft.siteTagline.trim(),
+      });
+      flashSaved(false);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save settings.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -63,13 +71,14 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
 
         <button
           type="submit"
-          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto"
+          disabled={isSaving}
+          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto disabled:opacity-60"
           style={{
             backgroundColor: 'var(--ye-accent)',
             color: 'var(--ye-accent-ink)',
           }}
         >
-          {lang === 'en' ? 'Save Settings' : 'حفظ الإعدادات'}
+          {isSaving ? (lang === 'en' ? 'Saving...' : 'جارٍ الحفظ...') : (lang === 'en' ? 'Save Settings' : 'حفظ الإعدادات')}
         </button>
       </div>
 

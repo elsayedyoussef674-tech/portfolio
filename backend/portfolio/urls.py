@@ -17,6 +17,7 @@ from .views import (
     AdminContactMessageDetailView,
     MediaAssetListView,
     MediaAssetDetailView,
+    SiteSettingsDetailView,
     csrf_cookie,
     admin_session,
     admin_login,
@@ -35,6 +36,7 @@ urlpatterns = [
     path("auth/password-reset/confirm/", password_reset_confirm, name="password-reset-confirm"),
 
     path("profile/", ProfileDetailView.as_view(), name="profile"),
+    path("settings/", SiteSettingsDetailView.as_view(), name="site-settings"),
 
     path("projects/", ProjectListView.as_view(), name="projects"),
     path("projects/<slug:slug>/", ProjectDetailView.as_view(), name="project-detail"),

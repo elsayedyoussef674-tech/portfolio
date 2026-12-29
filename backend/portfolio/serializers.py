@@ -11,6 +11,7 @@ from .models import (
     Education,
     ContactMessage,
     MediaAsset,
+    SiteSettings,
 )
 
 
@@ -198,3 +199,15 @@ class ContactMessageSerializer(serializers.ModelSerializer):
         model = ContactMessage
         fields = ("id", "name", "email", "subject", "message", "is_read", "created_at")
         read_only_fields = ("id", "name", "email", "subject", "message", "created_at")
+
+
+class SiteSettingsSerializer(serializers.ModelSerializer):
+    def validate_site_title(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Site title is required.")
+        return cleaned
+
+    class Meta:
+        model = SiteSettings
+        fields = "__all__"

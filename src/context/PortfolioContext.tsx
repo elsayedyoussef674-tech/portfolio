@@ -35,6 +35,7 @@ interface PortfolioStoreState {
 }
 
 interface PortfolioContextValue extends PortfolioStoreState {
+  settingsLoaded: boolean;
   updateProfile: (next: ProfileData, imageFile?: File | null) => Promise<void>;
   upsertProject: (project: ProjectItem, imageFile?: File | null, galleryFiles?: File[], removeMainImage?: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -47,7 +48,7 @@ interface PortfolioContextValue extends PortfolioStoreState {
   deleteEducation: (id: string) => Promise<void>;
   addMedia: (file: File, folder: MediaAsset['folder']) => Promise<void>;
   deleteMedia: (id: string) => Promise<void>;
-  updateSettings: (next: SiteSettings) => void;
+  updateSettings: (next: SiteSettings) => Promise<void>;
   resetAllSampleData: () => void;
 }
 
@@ -212,6 +213,47 @@ function loadState(): PortfolioStoreState {
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PortfolioStoreState>(() => loadState());
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  // Load site settings from Django API on startup.
+  useEffect(() => {
+    let isActive = true;
+
+    type ApiSiteSettings = {
+      site_title: string;
+      site_tagline: string;
+      default_language: string;
+      default_theme: string;
+      meta_description: string;
+      meta_keywords: string;
+      owner_email: string;
+    };
+
+    apiRequest<ApiSiteSettings>('/settings/')
+      .then((apiSettings) => {
+        if (!isActive || !apiSettings || typeof apiSettings !== 'object') return;
+        setState((current) => ({
+          ...current,
+          settings: {
+            siteTitle: apiSettings.site_title ?? '',
+            siteTagline: apiSettings.site_tagline ?? '',
+            defaultLanguage: apiSettings.default_language === 'ar' ? 'ar' : 'en',
+            defaultTheme: apiSettings.default_theme === 'light' ? 'light' : 'dark',
+            metaDescription: apiSettings.meta_description ?? '',
+            metaKeywords: apiSettings.meta_keywords ?? '',
+            ownerEmail: apiSettings.owner_email ?? '',
+          },
+        }));
+        setSettingsLoaded(true);
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load site settings from Django API; using local data.', error);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   // Load projects on startup and again after an administrator signs in.
   useEffect(() => {
@@ -585,6 +627,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const value: PortfolioContextValue = {
     ...state,
+    settingsLoaded,
     updateProfile: async (next, imageFile) => {
       const formData = new FormData();
       formData.append('full_name', next.fullName.en.trim());
@@ -850,12 +893,40 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         activity: pushActivity(s.activity, 'Deleted media asset', 'تم حذف ملف وسائط', found?.name ?? id),
       }));
     },
-    updateSettings: (next) =>
+    updateSettings: async (next) => {
+      const payload = {
+        site_title: next.siteTitle.trim(),
+        site_tagline: next.siteTagline.trim(),
+        default_language: next.defaultLanguage,
+        default_theme: next.defaultTheme,
+        meta_description: next.metaDescription.trim(),
+        meta_keywords: next.metaKeywords.trim(),
+        owner_email: next.ownerEmail.trim(),
+      };
+      const saved = await apiMutation<{
+        site_title: string;
+        site_tagline: string;
+        default_language: string;
+        default_theme: string;
+        meta_description: string;
+        meta_keywords: string;
+        owner_email: string;
+      }>('/settings/', 'PATCH', payload);
+      const persisted: SiteSettings = {
+        siteTitle: saved.site_title ?? payload.site_title,
+        siteTagline: saved.site_tagline ?? payload.site_tagline,
+        defaultLanguage: saved.default_language === 'ar' ? 'ar' : 'en',
+        defaultTheme: saved.default_theme === 'light' ? 'light' : 'dark',
+        metaDescription: saved.meta_description ?? payload.meta_description,
+        metaKeywords: saved.meta_keywords ?? payload.meta_keywords,
+        ownerEmail: saved.owner_email ?? payload.owner_email,
+      };
       setState((s) => ({
         ...s,
-        settings: next,
-        activity: pushActivity(s.activity, 'Saved site settings', 'تم حفظ إعدادات الموقع', next.siteTitle),
-      })),
+        settings: persisted,
+        activity: pushActivity(s.activity, 'Saved site settings', 'تم حفظ إعدادات الموقع', persisted.siteTitle),
+      }));
+    },
     resetAllSampleData: () => {
       try {
         localStorage.removeItem(STORAGE_KEY);

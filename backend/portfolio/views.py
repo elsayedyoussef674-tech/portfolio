@@ -13,6 +13,7 @@ from .models import (
     Education,
     ContactMessage,
     MediaAsset,
+    SiteSettings,
 )
 
 from .throttling import rate_limit
@@ -27,6 +28,7 @@ from .serializers import (
     ContactMessageSerializer,
     ContactCreateSerializer,
     MediaAssetSerializer,
+    SiteSettingsSerializer,
 )
 
 
@@ -60,6 +62,19 @@ class ProfileDetailView(generics.RetrieveUpdateAPIView):
             return Profile.objects.create(full_name="")
         from rest_framework.exceptions import NotFound
         raise NotFound("Profile has not been configured yet.")
+
+
+class SiteSettingsDetailView(generics.RetrieveUpdateAPIView):
+    serializer_class = SiteSettingsSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    def get_object(self):
+        instance = SiteSettings.objects.first()
+        if instance:
+            return instance
+        if self.request.method not in SAFE_METHODS:
+            return SiteSettings.objects.create()
+        return SiteSettings()
 
 
 class ProjectListView(generics.ListCreateAPIView):

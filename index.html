@@ -29,21 +29,27 @@
     <script>
       (function () {
         try {
+          var visitorTheme = localStorage.getItem('ye_visitor_theme');
+          var visitorLang = localStorage.getItem('ye_visitor_lang');
           var raw = localStorage.getItem('youssef_portfolio_cms_v1');
-          if (!raw) return;
-          var parsed = JSON.parse(raw);
+          var parsed = raw ? JSON.parse(raw) : null;
           var settings = parsed && parsed.settings;
-          if (!settings || typeof settings !== 'object') return;
+          var theme = (visitorTheme === 'light' || visitorTheme === 'dark')
+            ? visitorTheme
+            : (settings && typeof settings === 'object' ? settings.defaultTheme : null);
+          var lang = (visitorLang === 'ar' || visitorLang === 'en')
+            ? visitorLang
+            : (settings && typeof settings === 'object' ? settings.defaultLanguage : null);
           var root = document.documentElement;
-          if (settings.defaultTheme === 'light') {
+          if (theme === 'light') {
             root.classList.remove('dark');
-          } else if (settings.defaultTheme === 'dark') {
+          } else if (theme === 'dark') {
             root.classList.add('dark');
           }
-          if (settings.defaultLanguage === 'ar') {
+          if (lang === 'ar') {
             root.lang = 'ar';
             root.dir = 'rtl';
-          } else if (settings.defaultLanguage === 'en') {
+          } else if (lang === 'en') {
             root.lang = 'en';
             root.dir = 'ltr';
           }

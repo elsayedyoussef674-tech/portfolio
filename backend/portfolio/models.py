@@ -258,3 +258,40 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.subject}"
+
+
+class SiteSettings(models.Model):
+    class LanguageChoices(models.TextChoices):
+        EN = "en", "English"
+        AR = "ar", "Arabic"
+
+    class ThemeChoices(models.TextChoices):
+        DARK = "dark", "Dark"
+        LIGHT = "light", "Light"
+
+    site_title = models.CharField(
+        max_length=200,
+        default="Youssef Elsayed — Data Science & AI Portfolio",
+    )
+    site_tagline = models.CharField(max_length=300, blank=True, default="")
+    default_language = models.CharField(
+        max_length=5,
+        choices=LanguageChoices.choices,
+        default=LanguageChoices.EN,
+    )
+    default_theme = models.CharField(
+        max_length=10,
+        choices=ThemeChoices.choices,
+        default=ThemeChoices.DARK,
+    )
+    meta_description = models.TextField(blank=True, default="")
+    meta_keywords = models.CharField(max_length=500, blank=True, default="")
+    owner_email = models.EmailField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Site Settings"
+        verbose_name_plural = "Site Settings"
+
+    def __str__(self):
+        return self.site_title

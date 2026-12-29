@@ -46,6 +46,18 @@ class ProjectSerializer(serializers.ModelSerializer):
         required=False,
     )
 
+    def update(self, instance, validated_data):
+        old_thumbnail = instance.thumbnail
+        old_cover_image = instance.cover_image
+        updated = super().update(instance, validated_data)
+
+        if old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
+            old_thumbnail.delete(save=False)
+        if old_cover_image and old_cover_image.name != updated.cover_image.name:
+            old_cover_image.delete(save=False)
+
+        return updated
+
     class Meta:
         model = Project
         fields = "__all__"

@@ -116,7 +116,7 @@ export function AdminPortal({
         lang={lang}
         onToggleTheme={onToggleTheme}
         onSelectLang={onSelectLang}
-        onLoginSuccess={() => setSignedIn(true)}
+        onLoginSuccess={() => { setSignedIn(true); window.dispatchEvent(new Event('portfolio:refresh-projects')); }}
         onBackToSite={onExitAdmin}
       />
     );

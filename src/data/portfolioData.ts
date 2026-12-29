@@ -662,3 +662,9 @@ export const INITIAL_ACTIVITY: ActivityEntry[] = [
     time: '2 days ago',
   },
 ];
+
+
+// Categories created in the dashboard have no built-in label, so fall back to their name.
+export function categoryLabel(name: string, lang: 'en' | 'ar'): string {
+  return (CATEGORY_LABELS as Partial<Record<string, LocalizedText>>)[name]?.[lang] ?? name;
+}

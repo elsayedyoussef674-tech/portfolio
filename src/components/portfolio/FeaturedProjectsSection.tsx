@@ -103,12 +103,14 @@ export function FeaturedProjectsSection({
                   onClick={() => onViewProject(lead.id)}
                   className="lg:col-span-7 relative aspect-[16/10] w-full overflow-hidden bg-[#061014] cursor-pointer text-left"
                 >
-                  <img
-                    src={lead.image}
-                    alt={lead.title[lang]}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                  />
+                  {lead.image && (
+                    <img
+                      src={lead.image}
+                      alt={lead.title[lang]}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                    />
+                  )}
                   <div
                     aria-hidden="true"
                     className="absolute inset-0 bg-gradient-to-t from-[#061014]/55 via-transparent to-transparent opacity-75 group-hover:opacity-40 transition-opacity duration-500"
@@ -200,12 +202,14 @@ export function FeaturedProjectsSection({
                         idx === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'
                       }`}
                     >
-                      <img
-                        src={project.image}
-                        alt={project.title[lang]}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
-                      />
+                      {project.image && (
+                        <img
+                          src={project.image}
+                          alt={project.title[lang]}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                        />
+                      )}
                     </button>
 
                     <div className="space-y-3">

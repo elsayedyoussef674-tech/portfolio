@@ -222,11 +222,15 @@ export function AdminOverview({ lang, onNavigate }: AdminOverviewProps) {
               projects.slice(0, 4).map((p) => (
                 <div key={p.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <img
-                      src={p.image}
-                      alt={p.title[lang]}
-                      className="w-12 h-8 object-cover shrink-0 bg-[#061014]"
-                    />
+                    {p.image ? (
+                      <img
+                        src={p.image}
+                        alt={p.title[lang]}
+                        className="w-12 h-8 object-cover shrink-0 bg-[#061014]"
+                      />
+                    ) : (
+                      <div className="w-12 h-8 shrink-0 bg-[#061014]" aria-hidden="true" />
+                    )}
                     <div className="min-w-0">
                       <div className="text-[13.5px] font-semibold truncate">{p.title[lang]}</div>
                       <div className="text-[11.5px] text-[var(--ye-muted)] truncate">

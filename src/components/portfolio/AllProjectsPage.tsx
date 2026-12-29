@@ -190,12 +190,14 @@ export function AllProjectsPage({ lang, onBack, onViewProject }: AllProjectsPage
                   onClick={() => onViewProject(project.id)}
                   className="relative aspect-[16/10] w-full overflow-hidden bg-[#061014] cursor-pointer"
                 >
-                  <img
-                    src={project.image}
-                    alt={project.title[lang]}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                  />
+                  {project.image && (
+                    <img
+                      src={project.image}
+                      alt={project.title[lang]}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                  )}
                 </button>
 
                 <div className="space-y-2.5">

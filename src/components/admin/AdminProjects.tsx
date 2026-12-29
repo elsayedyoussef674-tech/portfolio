@@ -153,6 +153,8 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   const [editing, setEditing] = useState<ProjectItem | null>(null);
+  const mainImageFile = useRef<File | null>(null);
+  const galleryImageFiles = useRef<File[]>([]);
   const [techInput, setTechInput] = useState('');
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -214,6 +216,8 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
           gallery: [...proj.gallery],
         }
       : EMPTY_PROJECT();
+    mainImageFile.current = null;
+    galleryImageFiles.current = [];
     setEditing(next);
     setTechInput(next.technologies.join(', '));
     setFormError('');
@@ -230,8 +234,10 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
     }
     const url = URL.createObjectURL(file);
     if (target === 'main') {
+      mainImageFile.current = file;
       setEditing({ ...editing, image: url });
     } else {
+      galleryImageFiles.current = [...galleryImageFiles.current, file];
       setEditing({ ...editing, gallery: [...editing.gallery, url] });
     }
     setFormError('');
@@ -302,7 +308,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
         en: cleanList(editing.results.en),
         ar: cleanList(editing.results.ar),
       },
-      });
+      }, mainImageFile.current, galleryImageFiles.current);
       setEditing(null);
       notify(lang === 'en' ? 'Project saved to database.' : 'تم حفظ المشروع في قاعدة البيانات.');
     } catch (error) {

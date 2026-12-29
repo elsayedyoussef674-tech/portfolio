@@ -6,6 +6,7 @@ import { usePortfolio } from '../../context/PortfolioContext';
 export type AdminSection =
   | 'overview'
   | 'projects'
+  | 'categories'
   | 'skills'
   | 'certificates'
   | 'education'

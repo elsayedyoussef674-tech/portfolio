@@ -44,7 +44,10 @@ function AppShell() {
   const { settings } = usePortfolio();
   const [theme, setTheme] = useState<ThemeMode>(() => settings.defaultTheme);
   const [lang, setLang] = useState<LangMode>(() => settings.defaultLanguage);
-  const [view, setView] = useState<AppView>('home');
+  const [view, setView] = useState<AppView>(() =>
+    // Password reset emails return to "/" with this query parameter.
+    new URLSearchParams(window.location.search).get('reset_password') === '1' ? 'admin' : 'home'
+  );
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   // Capture initial HTML fallback metadata once before any dynamic updates

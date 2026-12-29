@@ -14,7 +14,16 @@ from .models import (
 )
 
 
+def validate_image_size(image):
+    if image and image.size > 5 * 1024 * 1024:
+        raise serializers.ValidationError("Image size must not exceed 5 MB.")
+    return image
+
+
 class ProfileSerializer(serializers.ModelSerializer):
+    def validate_profile_image(self, value):
+        return validate_image_size(value)
+
     def validate_resume(self, value):
         if not value:
             return value
@@ -69,6 +78,12 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     remove_thumbnail = serializers.BooleanField(write_only=True, required=False, default=False)
 
+    def validate_thumbnail(self, value):
+        return validate_image_size(value)
+
+    def validate_cover_image(self, value):
+        return validate_image_size(value)
+
     def validate(self, attrs):
         list_fields = ("gallery", "goals_en", "goals_ar", "features_en", "features_ar", "results_en", "results_ar")
         for field in list_fields:
@@ -118,6 +133,17 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 
 class CertificateSerializer(serializers.ModelSerializer):
+    def validate_image(self, value):
+        return validate_image_size(value)
+
+    def update(self, instance, validated_data):
+        old_image = instance.image
+        old_name = old_image.name if old_image else None
+        updated = super().update(instance, validated_data)
+        if old_name and (not updated.image or old_name != updated.image.name):
+            old_image.storage.delete(old_name)
+        return updated
+
     class Meta:
         model = Certificate
         fields = "__all__"

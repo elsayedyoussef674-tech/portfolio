@@ -1,4 +1,7 @@
+from django.db.models import ProtectedError
 from rest_framework import generics
+from rest_framework.exceptions import ValidationError as APIValidationError
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.permissions import AllowAny, BasePermission, SAFE_METHODS
 
 from .models import (
@@ -12,6 +15,8 @@ from .models import (
     MediaAsset,
 )
 
+from .throttling import rate_limit
+
 from .serializers import (
     ProfileSerializer,
     ProjectSerializer,
@@ -20,6 +25,7 @@ from .serializers import (
     CertificateSerializer,
     EducationSerializer,
     ContactMessageSerializer,
+    ContactCreateSerializer,
     MediaAssetSerializer,
 )
 
@@ -97,6 +103,12 @@ class ProjectCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProjectCategorySerializer
     permission_classes = [IsAdminOrReadOnly]
 
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise APIValidationError({"detail": "This category still has projects. Move or delete them first."})
+
 
 class SkillListView(generics.ListCreateAPIView):
     queryset = Skill.objects.all()
@@ -137,13 +149,13 @@ class EducationDetailView(generics.RetrieveUpdateDestroyAPIView):
 class MediaAssetListView(generics.ListCreateAPIView):
     queryset = MediaAsset.objects.all()
     serializer_class = MediaAssetSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [IsAdminUserOnly]
 
 
 class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
     queryset = MediaAsset.objects.all()
     serializer_class = MediaAssetSerializer
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = [IsAdminUserOnly]
 
     def perform_destroy(self, instance):
         from rest_framework.exceptions import ValidationError
@@ -164,9 +176,15 @@ class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
         instance.delete()
 
 
+class ContactRateThrottle(AnonRateThrottle):
+    scope = "contact"
+    rate = "5/hour"
+
+
 class ContactMessageCreateView(generics.CreateAPIView):
     queryset = ContactMessage.objects.all()
-    serializer_class = ContactMessageSerializer
+    serializer_class = ContactCreateSerializer
+    throttle_classes = [ContactRateThrottle]
     permission_classes = [AllowAny]
 
 
@@ -232,6 +250,7 @@ def admin_session(request):
 
 @csrf_protect
 @require_POST
+@rate_limit('login', 5, 15 * 60)
 def admin_login(request):
     data = _json_body(request)
     if not isinstance(data, dict):
@@ -265,6 +284,7 @@ def admin_logout(request):
 
 @csrf_protect
 @require_POST
+@rate_limit('reset', 3, 60 * 60)
 def password_reset_request(request):
     data = _json_body(request)
     if not isinstance(data, dict):

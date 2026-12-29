@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CheckCircle2, Github, Linkedin, Mail, MapPin, Send, ShieldCheck } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { apiMutation } from '../../services/api';
 import { isSafeHttpUrl, isValidEmail } from '../../utils/validation';
 
 interface ContactSectionProps {
@@ -16,13 +17,7 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
+  const [sendError, setSendError] = useState(false);
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -43,15 +38,19 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (status === 'sending' || !validate()) return;
     setStatus('sending');
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
+    setSendError(false);
+    try {
+      await apiMutation('/contact/', 'POST', { ...form, subject: form.subject.trim() || 'Portfolio inquiry' });
       setStatus('sent');
       setForm({ name: '', email: '', subject: '', message: '' });
-    }, 650);
+    } catch {
+      setStatus('idle');
+      setSendError(true);
+    }
   };
 
   return (
@@ -140,12 +139,12 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
               <div className="py-12 flex flex-col items-center text-center gap-4">
                 <CheckCircle2 className="w-11 h-11 text-[var(--ye-accent)]" strokeWidth={1.5} />
                 <h3 className="text-[22px] font-bold">
-                  {lang === 'en' ? 'Message preview submitted' : 'تم إرسال معاينة الرسالة'}
+                  {lang === 'en' ? 'Message sent' : 'تم إرسال رسالتك'}
                 </h3>
                 <p className="text-[14px] text-[var(--ye-muted)] max-w-[42ch]">
                   {lang === 'en'
-                    ? 'Form submission is currently in UI preview mode. Backend email delivery will be connected in the next phase.'
-                    : 'النموذج حالياً في وضع المعاينة التصميمية. سيتم ربط خدمة إرسال البريد في المرحلة الخلفية القادمة.'}
+                    ? 'Thank you. I will get back to you soon.'
+                    : 'شكراً لتواصلك، سأرد عليك قريباً.'}
                 </p>
                 <button
                   type="button"
@@ -267,11 +266,11 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                     </span>
                   </button>
 
-                  <span className="text-[12px] text-[var(--ye-muted)]">
-                    {lang === 'en'
-                      ? 'UI form preview · backend email integration pending'
-                      : 'معاينة واجهة · الربط الخلفي للبريد في المرحلة القادمة'}
-                  </span>
+                  {sendError && (
+                    <span role="alert" className="text-[12px] text-rose-500">
+                      {lang === 'en' ? 'Could not send your message. Please try again later.' : 'تعذر إرسال الرسالة، حاول مرة أخرى لاحقاً.'}
+                    </span>
+                  )}
                 </div>
               </form>
             )}

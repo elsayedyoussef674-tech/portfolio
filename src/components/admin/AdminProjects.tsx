@@ -17,6 +17,7 @@ import {
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { apiRequest } from '../../services/api';
+import { MissingSkillsError } from '../../utils/skills';
 import { isSafeHttpUrl, isSafeImageSrc, slugify, validateImageFile } from '../../utils/validation';
 
 interface AdminProjectsProps {
@@ -333,7 +334,13 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       setEditing(null);
       notify(lang === 'en' ? 'Project saved to database.' : 'تم حفظ المشروع في قاعدة البيانات.');
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Could not save project.');
+      if (error instanceof MissingSkillsError && lang === 'ar') {
+        setFormError(
+          `التقنيات التالية غير موجودة في قسم المهارات: ${error.missingSkills.join('، ')}. أضفها أولاً من قسم المهارات.`
+        );
+      } else {
+        setFormError(error instanceof Error ? error.message : 'Could not save project.');
+      }
     } finally {
       setIsSaving(false);
     }

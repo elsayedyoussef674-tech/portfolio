@@ -19,6 +19,7 @@ import {
   SkillItem,
 } from '../data/portfolioData';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
+import { resolveProjectSkillIds } from '../utils/skills';
 import { isSafeImageSrc } from '../utils/validation';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
@@ -675,7 +676,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       const category = categories.find((item) => item.name_en === project.category);
       if (!category) throw new Error('Project category was not found. Create it from the Categories section in the Admin Dashboard first.');
       const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
-      const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
+      const { skillIds, normalizedNames } = resolveProjectSkillIds(project.technologies, allSkills);
       const isExisting = /^\d+$/.test(project.id);
       const galleryUrls = project.gallery.filter((url) => !url.startsWith('blob:'));
       const newlyUploadedMediaIds: number[] = [];
@@ -717,6 +718,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         );
         const persisted = {
           ...project, id: String(saved.id), slug: saved.slug,
+          technologies: normalizedNames,
           image: saved.thumbnail ? new URL(saved.thumbnail, API_ORIGIN).toString() : '',
           gallery: galleryUrls, isSample: false,
         };

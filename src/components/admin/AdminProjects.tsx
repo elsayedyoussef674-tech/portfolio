@@ -170,7 +170,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
 
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const mainImageFile = useRef<File | null>(null);
-  const galleryImageFiles = useRef<File[]>([]);
+  const galleryImageFiles = useRef<Array<{ file: File; previewUrl: string }>>([]);
   const [techInput, setTechInput] = useState('');
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -253,7 +253,7 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
       mainImageFile.current = file;
       setEditing({ ...editing, image: url });
     } else {
-      galleryImageFiles.current = [...galleryImageFiles.current, file];
+      galleryImageFiles.current = [...galleryImageFiles.current, { file, previewUrl: url }];
       setEditing({ ...editing, gallery: [...editing.gallery, url] });
     }
     setFormError('');
@@ -324,7 +324,9 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
         en: cleanList(editing.results.en),
         ar: cleanList(editing.results.ar),
       },
-      }, mainImageFile.current, galleryImageFiles.current);
+      }, mainImageFile.current, galleryImageFiles.current
+        .filter((item) => editing.gallery.includes(item.previewUrl))
+        .map((item) => item.file));
       setEditing(null);
       notify(lang === 'en' ? 'Project saved to database.' : 'تم حفظ المشروع في قاعدة البيانات.');
     } catch (error) {
@@ -879,10 +881,16 @@ export function AdminProjects({ lang }: AdminProjectsProps) {
                         <button
                           type="button"
                           onClick={() =>
-                            setEditing({
-                              ...editing,
-                              gallery: editing.gallery.filter((_, i) => i !== idx),
-                            })
+                            (() => {
+                              const removedUrl = editing.gallery[idx];
+                              galleryImageFiles.current = galleryImageFiles.current.filter(
+                                (item) => item.previewUrl !== removedUrl
+                              );
+                              setEditing({
+                                ...editing,
+                                gallery: editing.gallery.filter((_, i) => i !== idx),
+                              });
+                            })()
                           }
                           aria-label={lang === 'en' ? 'Remove screenshot' : 'إزالة الصورة'}
                           className="absolute -top-1.5 -end-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"

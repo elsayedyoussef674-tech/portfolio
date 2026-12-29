@@ -100,6 +100,12 @@ class SecurityAndRegressionTests(TestCase):
             format="multipart",
         )
         self.assertEqual(invalid.status_code, 400)
+        invalid_url = self.client.patch(
+            "/api/projects/churn/",
+            {"gallery": '["/media/not-an-image.txt"]'},
+            format="multipart",
+        )
+        self.assertEqual(invalid_url.status_code, 400)
         valid = self.client.patch(
             "/api/projects/churn/",
             {"gallery": '["/media/churn.png"]', "goals_en": '["Improve retention"]'},

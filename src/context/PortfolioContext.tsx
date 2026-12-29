@@ -329,7 +329,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     const mediaUrl = (value: string | null | undefined, fallback: string) => {
       if (!value) return fallback;
       try {
-        return new URL(value, 'http://127.0.0.1:8000').toString();
+        return new URL(value, API_ORIGIN).toString();
       } catch {
         return fallback;
       }

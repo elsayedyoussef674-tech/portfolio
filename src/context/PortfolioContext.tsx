@@ -702,62 +702,72 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       setState((s) => ({ ...s, profile: persisted,
         activity: pushActivity(s.activity, 'Updated profile & About', 'تم تحديث الملف الشخصي', next.fullName.en) }));
     },
-    upsertProject: async (project, imageFile, galleryFiles = []) => {
+    upsertProject: async (project, imageFile, galleryFiles = [], removeMainImage = false) => {
       const categories = await apiRequest<Array<{ id: number; name_en: string }>>('/categories/');
       const category = categories.find((item) => item.name_en === project.category);
       if (!category) throw new Error('Project category was not found. Create it from the Categories section in the Admin Dashboard first.');
       const allSkills = await apiRequest<Array<{ id: number; name_en: string }>>('/skills/');
       const skillIds = allSkills.filter((skill) => project.technologies.includes(skill.name_en)).map((skill) => skill.id);
       const isExisting = /^\\d+$/.test(project.id);
-
       const galleryUrls = project.gallery.filter((url) => !url.startsWith('blob:'));
-      for (const file of galleryFiles) {
-        const mediaForm = new FormData();
-        mediaForm.append('file', file);
-        mediaForm.append('folder', 'projects');
-        mediaForm.append('name', file.name);
-        const uploaded = await apiUpload<{ url: string }>('/media/', 'POST', mediaForm);
-        galleryUrls.push(new URL(uploaded.url, 'http://127.0.0.1:8000').toString());
-      }
+      const newlyUploadedMediaIds: number[] = [];
 
-      const formData = new FormData();
-      const fields: Record<string, string> = {
-        title_en: project.title.en, title_ar: project.title.ar, slug: project.slug,
-        summary_en: project.shortDescription.en, summary_ar: project.shortDescription.ar,
-        description_en: project.fullDescription.en, description_ar: project.fullDescription.ar,
-        problem_statement_en: project.problemStatement.en, problem_statement_ar: project.problemStatement.ar,
-        goals_en: JSON.stringify(project.goals.en), goals_ar: JSON.stringify(project.goals.ar),
-        implementation_details_en: project.implementationDetails.en, implementation_details_ar: project.implementationDetails.ar,
-        features_en: JSON.stringify(project.features.en), features_ar: JSON.stringify(project.features.ar),
-        results_en: JSON.stringify(project.results.en), results_ar: JSON.stringify(project.results.ar),
-        year: project.year, gallery: JSON.stringify(galleryUrls),
-        category_id: String(category.id), github_url: project.githubUrl, demo_url: project.liveDemoUrl,
-        status: project.status, is_featured: String(project.featured),
-      };
-      Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
-      skillIds.forEach((id) => formData.append('skill_ids', String(id)));
-      if (imageFile) formData.append('thumbnail', imageFile);
+      try {
+        for (const file of galleryFiles) {
+          const mediaForm = new FormData();
+          mediaForm.append('file', file);
+          mediaForm.append('folder', 'projects');
+          mediaForm.append('name', file.name);
+          const uploaded = await apiUpload<{ id: number; url: string }>('/media/', 'POST', mediaForm);
+          newlyUploadedMediaIds.push(uploaded.id);
+          galleryUrls.push(new URL(uploaded.url, 'http://127.0.0.1:8000').toString());
+        }
 
-      const saved = await apiUpload<{ id: number; slug: string; thumbnail: string | null }>(
-        isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
-        isExisting ? 'PATCH' : 'POST',
-        formData
-      );
-      const persisted = {
-        ...project, id: String(saved.id), slug: saved.slug,
-        image: saved.thumbnail ? new URL(saved.thumbnail, 'http://127.0.0.1:8000').toString() : project.image,
-        gallery: galleryUrls, isSample: false,
-      };
-      setState((s) => {
-        const exists = s.projects.some((p) => p.id === persisted.id || p.id === project.id);
-        return {
-          ...s,
-          projects: exists
-            ? s.projects.map((p) => p.id === project.id || p.id === persisted.id ? persisted : p)
-            : [persisted, ...s.projects],
-          activity: pushActivity(s.activity, exists ? 'Updated project' : 'Added new project', exists ? 'تم تعديل مشروع' : 'تمت إضافة مشروع جديد', project.title.en),
+        const formData = new FormData();
+        const fields: Record<string, string> = {
+          title_en: project.title.en, title_ar: project.title.ar, slug: project.slug,
+          summary_en: project.shortDescription.en, summary_ar: project.shortDescription.ar,
+          description_en: project.fullDescription.en, description_ar: project.fullDescription.ar,
+          problem_statement_en: project.problemStatement.en, problem_statement_ar: project.problemStatement.ar,
+          goals_en: JSON.stringify(project.goals.en), goals_ar: JSON.stringify(project.goals.ar),
+          implementation_details_en: project.implementationDetails.en, implementation_details_ar: project.implementationDetails.ar,
+          features_en: JSON.stringify(project.features.en), features_ar: JSON.stringify(project.features.ar),
+          results_en: JSON.stringify(project.results.en), results_ar: JSON.stringify(project.results.ar),
+          year: project.year, gallery: JSON.stringify(galleryUrls),
+          category_id: String(category.id), github_url: project.githubUrl, demo_url: project.liveDemoUrl,
+          status: project.status, is_featured: String(project.featured),
+          remove_thumbnail: String(removeMainImage && !imageFile),
         };
-      });
+        Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
+        skillIds.forEach((id) => formData.append('skill_ids', String(id)));
+        if (imageFile) formData.append('thumbnail', imageFile);
+
+        const saved = await apiUpload<{ id: number; slug: string; thumbnail: string | null }>(
+          isExisting ? `/projects/${encodeURIComponent(project.slug)}/` : '/projects/',
+          isExisting ? 'PATCH' : 'POST',
+          formData
+        );
+        const persisted = {
+          ...project, id: String(saved.id), slug: saved.slug,
+          image: saved.thumbnail ? new URL(saved.thumbnail, 'http://127.0.0.1:8000').toString() : '',
+          gallery: galleryUrls, isSample: false,
+        };
+        setState((s) => {
+          const exists = s.projects.some((p) => p.id === persisted.id || p.id === project.id);
+          return {
+            ...s,
+            projects: exists
+              ? s.projects.map((p) => p.id === project.id || p.id === persisted.id ? persisted : p)
+              : [persisted, ...s.projects],
+            activity: pushActivity(s.activity, exists ? 'Updated project' : 'Added new project', exists ? 'تم تعديل مشروع' : 'تمت إضافة مشروع جديد', project.title.en),
+          };
+        });
+      } catch (error) {
+        await Promise.allSettled(
+          newlyUploadedMediaIds.map((id) => apiMutation<unknown>(`/media/${id}/`, 'DELETE'))
+        );
+        throw error;
+      }
     },
     deleteProject: async (id) => {
       const found = state.projects.find((p) => p.id === id);

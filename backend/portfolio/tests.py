@@ -1,10 +1,15 @@
+import io
+import os
+import tempfile
+
+from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import ContactMessage, Project, ProjectCategory, Profile
+from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile
 
 
 @override_settings(
@@ -160,3 +165,38 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         project.refresh_from_db()
         self.assertFalse(project.cover_image)
+
+    def test_certificate_image_limit_and_file_cleanup(self):
+        def png(side):
+            buffer = io.BytesIO()
+            Image.frombytes("RGB", (side, side), os.urandom(side * side * 3)).save(buffer, "PNG")
+            return SimpleUploadedFile("c.png", buffer.getvalue(), content_type="image/png")
+
+        self.authenticate_admin()
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            data = {"title_en": "Test certificate", "issuer": "Test issuer"}
+            big = self.client.post(
+                "/api/certificates/", {**data, "image": png(1800)}, format="multipart"
+            )
+            self.assertEqual(big.status_code, 400)
+
+            made = self.client.post(
+                "/api/certificates/", {**data, "image": png(10)}, format="multipart"
+            )
+            self.assertEqual(made.status_code, 201)
+            certificate = Certificate.objects.get(pk=made.data["id"])
+            first = certificate.image.path
+
+            updated = self.client.patch(
+                f"/api/certificates/{certificate.pk}/",
+                {"image": png(12)},
+                format="multipart",
+            )
+            self.assertEqual(updated.status_code, 200)
+            certificate.refresh_from_db()
+            second = certificate.image.path
+            self.assertFalse(os.path.exists(first))
+
+            deleted = self.client.delete(f"/api/certificates/{certificate.pk}/")
+            self.assertEqual(deleted.status_code, 204)
+            self.assertFalse(os.path.exists(second))

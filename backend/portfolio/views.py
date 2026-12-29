@@ -68,6 +68,16 @@ class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminOrReadOnly]
     lookup_field = "slug"
 
+    def perform_destroy(self, instance):
+        thumbnail = instance.thumbnail
+        cover_image = instance.cover_image
+        super().perform_destroy(instance)
+
+        if thumbnail:
+            thumbnail.delete(save=False)
+        if cover_image and cover_image.name != (thumbnail.name if thumbnail else None):
+            cover_image.delete(save=False)
+
     def get_queryset(self):
         queryset = Project.objects.select_related("category").prefetch_related("skills")
         user = self.request.user

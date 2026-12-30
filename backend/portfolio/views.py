@@ -14,6 +14,7 @@ from .models import (
     ContactMessage,
     MediaAsset,
     SiteSettings,
+    ActivityLog,
 )
 
 from .throttling import rate_limit
@@ -29,6 +30,7 @@ from .serializers import (
     ContactCreateSerializer,
     MediaAssetSerializer,
     SiteSettingsSerializer,
+    ActivityLogSerializer,
 )
 
 
@@ -373,3 +375,25 @@ def password_reset_confirm(request):
     user.set_password(new_password)
     user.save(update_fields=["password"])
     return JsonResponse({"detail": "Password has been reset successfully."})
+
+
+class AdminActivityLogListCreateView(generics.ListCreateAPIView):
+    serializer_class = ActivityLogSerializer
+    permission_classes = [IsAdminUserOnly]
+
+    def get_queryset(self):
+        return ActivityLog.objects.order_by("-created_at")[:8]
+
+    def perform_create(self, serializer):
+        event_id = serializer.validated_data.get("event_id")
+        if event_id:
+            ActivityLog.objects.get_or_create(
+                event_id=event_id,
+                defaults={
+                    "action_en": serializer.validated_data["action_en"],
+                    "action_ar": serializer.validated_data["action_ar"],
+                    "target": serializer.validated_data.get("target", ""),
+                },
+            )
+        else:
+            serializer.save()

@@ -12,6 +12,7 @@ from .models import (
     ContactMessage,
     MediaAsset,
     SiteSettings,
+    ActivityLog,
 )
 
 
@@ -216,3 +217,10 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteSettings
         fields = "__all__"
+
+
+class ActivityLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ActivityLog
+        fields = ("event_id", "action_en", "action_ar", "target", "created_at")
+        read_only_fields = ("created_at",)

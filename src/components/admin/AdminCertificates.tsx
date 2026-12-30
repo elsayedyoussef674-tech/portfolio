@@ -109,6 +109,7 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
               id: `cert-${Date.now()}`,
               name: { en: '', ar: '' },
               organization: '',
+              description: { en: '', ar: '' },
               issueDate: currentYear(),
               credentialId: '',
               verificationUrl: '',
@@ -154,6 +155,9 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                   <span className="tabular-nums">{cert.issueDate}</span>
                 </div>
                 <h2 className="text-[16px] font-bold leading-snug">{cert.name[lang]}</h2>
+                {cert.description.en.trim() && (
+                  <p className="text-[12px] text-[var(--ye-muted)] line-clamp-3">{cert.description[lang] || cert.description.en}</p>
+                )}
                 <p className="text-[12px] font-mono text-[var(--ye-muted)]">
                   {cert.credentialId || '—'}
                 </p>
@@ -318,6 +322,15 @@ export function AdminCertificates({ lang }: AdminCertificatesProps) {
                   className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px]"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">{lang === 'en' ? 'Description (EN)' : 'الوصف (إنجليزي)'}</label>
+              <textarea rows={3} value={editing.description.en} onChange={(e) => setEditing({ ...editing, description: { ...editing.description, en: e.target.value } })} className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px] resize-y" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[12px] text-[var(--ye-muted)]">{lang === 'en' ? 'Description (AR)' : 'الوصف (عربي)'}</label>
+              <textarea dir="rtl" rows={3} value={editing.description.ar} onChange={(e) => setEditing({ ...editing, description: { ...editing.description, ar: e.target.value } })} className="w-full px-3 py-2.5 bg-[var(--ye-surface)] border border-[var(--ye-border)] text-[13.5px] resize-y" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

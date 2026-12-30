@@ -24,6 +24,7 @@ from .views import (
     admin_logout,
     password_reset_request,
     password_reset_confirm,
+    AdminActivityLogListCreateView,
 )
 
 
@@ -57,4 +58,5 @@ urlpatterns = [
     path("contact/", ContactMessageCreateView.as_view(), name="contact"),
     path("admin/messages/", AdminContactMessageListView.as_view(), name="admin-messages"),
     path("admin/messages/<int:pk>/", AdminContactMessageDetailView.as_view(), name="admin-message-detail"),
+    path("admin/activity/", AdminActivityLogListCreateView.as_view(), name="admin-activity"),
 ]

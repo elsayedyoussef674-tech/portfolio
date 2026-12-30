@@ -169,6 +169,49 @@ class SecurityAndRegressionTests(TestCase):
         project.refresh_from_db()
         self.assertFalse(project.cover_image)
 
+
+    def test_image_uploads_reject_fake_or_corrupt_image_content(self):
+        self.authenticate_admin()
+        fake_png = SimpleUploadedFile(
+            "fake.png",
+            b"this is not a real image",
+            content_type="image/png",
+        )
+
+        profile_response = self.client.patch(
+            "/api/profile/", {"profile_image": fake_png}, format="multipart"
+        )
+        self.assertEqual(profile_response.status_code, 400)
+
+        category = ProjectCategory.objects.create(name_en="Analytics", slug="image-check")
+        project = Project.objects.create(
+            title_en="Image validation", slug="image-validation", category=category
+        )
+        fake_thumbnail = SimpleUploadedFile(
+            "thumbnail.png",
+            b"not a png file",
+            content_type="image/png",
+        )
+        project_response = self.client.patch(
+            f"/api/projects/{project.slug}/",
+            {"thumbnail": fake_thumbnail},
+            format="multipart",
+        )
+        self.assertEqual(project_response.status_code, 400)
+
+        media_response = self.client.post(
+            "/api/media/",
+            {
+                "file": SimpleUploadedFile(
+                    "media.png", b"not an image", content_type="image/png"
+                ),
+                "name": "Fake image",
+                "folder": "projects",
+            },
+            format="multipart",
+        )
+        self.assertEqual(media_response.status_code, 400)
+
     def test_certificate_image_limit_and_file_cleanup(self):
         def png(side):
             buffer = io.BytesIO()

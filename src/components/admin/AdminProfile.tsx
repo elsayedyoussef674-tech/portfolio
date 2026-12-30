@@ -9,13 +9,16 @@ interface AdminProfileProps {
 }
 
 export function AdminProfile({ lang }: AdminProfileProps) {
-  const { profile, updateProfile } = usePortfolio();
+  const { profile, profileLoaded, loading, errors, updateProfile } = usePortfolio();
   const [draft, setDraft] = useState(profile);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const timerRef = useRef<number | null>(null);
+
+  const loadFailed = Boolean(errors.profile) || (!loading.profile && !profileLoaded);
+  const isBlocked = loading.profile || loadFailed;
 
   useEffect(() => {
     setDraft(profile);
@@ -30,6 +33,15 @@ export function AdminProfile({ lang }: AdminProfileProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (isBlocked) {
+      setError(
+        errors.profile ||
+          (lang === 'en'
+            ? 'Profile data has not loaded from the server. Saving is disabled until loading succeeds.'
+            : 'لم يتم تحميل بيانات الملف الشخصي من السيرفر. تم تعطيل الحفظ حتى ينجح التحميل.')
+      );
+      return;
+    }
     if (!draft.fullName.en.trim()) {
       setError(lang === 'en' ? 'Full name (EN) is required.' : 'الاسم الكامل بالإنجليزية مطلوب.');
       return;
@@ -54,9 +66,26 @@ export function AdminProfile({ lang }: AdminProfileProps) {
       );
       return;
     }
+    if (draft.whatsappUrl.trim() && !isSafeHttpUrl(draft.whatsappUrl)) {
+      setError(
+        lang === 'en'
+          ? 'WhatsApp URL must start with https:// or http:// (e.g. https://wa.me/20...)'
+          : 'يجب أن يبدأ رابط واتساب بـ https:// أو http:// (مثال: https://wa.me/20...)'
+      );
+      return;
+    }
     setIsSaving(true);
     try {
-      await updateProfile({ ...draft, email: draft.email.trim(), githubUrl: draft.githubUrl.trim(), linkedinUrl: draft.linkedinUrl.trim() }, imageFile);
+      await updateProfile(
+        {
+          ...draft,
+          email: draft.email.trim(),
+          githubUrl: draft.githubUrl.trim(),
+          linkedinUrl: draft.linkedinUrl.trim(),
+          whatsappUrl: draft.whatsappUrl.trim(),
+        },
+        imageFile
+      );
       setImageFile(null);
       setSaved(true);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -98,8 +127,8 @@ export function AdminProfile({ lang }: AdminProfileProps) {
 
         <button
           type="submit"
-          disabled={isSaving}
-          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto"
+          disabled={isSaving || isBlocked}
+          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto disabled:opacity-60 disabled:cursor-not-allowed"
           style={{
             backgroundColor: 'var(--ye-accent)',
             color: 'var(--ye-accent-ink)',
@@ -108,6 +137,21 @@ export function AdminProfile({ lang }: AdminProfileProps) {
           {isSaving ? (lang === 'en' ? 'Saving...' : 'جارٍ الحفظ...') : (lang === 'en' ? 'Save Changes' : 'حفظ التغييرات')}
         </button>
       </div>
+
+      {loading.profile && (
+        <div role="status" className="px-4 py-3 text-[13px] text-[var(--ye-muted)] border border-dashed border-[var(--ye-border)]">
+          {lang === 'en' ? 'Loading profile data from the server...' : 'جارٍ تحميل بيانات الملف الشخصي من السيرفر...'}
+        </div>
+      )}
+
+      {!loading.profile && loadFailed && (
+        <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+          {lang === 'en'
+            ? 'Could not load current profile data from the server. Saving is disabled to prevent overwriting saved values.'
+            : 'تعذر تحميل بيانات الملف الشخصي الحالية من السيرفر. تم تعطيل الحفظ لتجنب استبدال القيم المحفوظة.'}
+          {errors.profile ? ` (${errors.profile})` : ''}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
@@ -126,6 +170,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
         </div>
       )}
 
+      <fieldset disabled={isBlocked} className="space-y-8 disabled:opacity-70">
       {/* Identity & Photo */}
       <section className="bg-[var(--ye-surface)] border border-[var(--ye-border)] p-6 space-y-5">
         <h2 className="text-[15px] font-bold">
@@ -429,7 +474,7 @@ export function AdminProfile({ lang }: AdminProfileProps) {
               className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
             />
           </div>
-          <div className="space-y-1 sm:col-span-2">
+          <div className="space-y-1">
             <label className="text-[12px] text-[var(--ye-muted)]">
               LinkedIn URL ({lang === 'en' ? 'leave blank if not ready' : 'اتركه فارغاً إن لم يُضف بعد'})
             </label>
@@ -442,8 +487,22 @@ export function AdminProfile({ lang }: AdminProfileProps) {
               className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
             />
           </div>
+          <div className="space-y-1">
+            <label className="text-[12px] text-[var(--ye-muted)]">
+              {lang === 'en' ? 'WhatsApp URL' : 'رابط واتساب'} ({lang === 'en' ? 'leave blank if not ready' : 'اتركه فارغاً إن لم يُضف بعد'})
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              value={draft.whatsappUrl}
+              onChange={(e) => setDraft({ ...draft, whatsappUrl: e.target.value })}
+              placeholder="https://wa.me/201XXXXXXXXX"
+              className="w-full px-3 py-2.5 bg-[var(--ye-bg)] border border-[var(--ye-border)] text-[13.5px]"
+            />
+          </div>
         </div>
       </section>
+      </fieldset>
     </form>
   );
 }

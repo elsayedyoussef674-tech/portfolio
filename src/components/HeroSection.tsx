@@ -10,6 +10,7 @@ import {
 import { usePortfolio } from '../context/PortfolioContext';
 import { isSafeHttpUrl } from '../utils/validation';
 import { MagneticButton } from './MagneticButton';
+import { SectionStatus } from './portfolio/SectionStatus';
 
 interface HeroSectionProps {
   theme: ThemeMode;
@@ -17,7 +18,7 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ theme, lang }: HeroSectionProps) {
-  const { profile } = usePortfolio();
+  const { profile, loading, errors } = usePortfolio();
   const copy = SITE_COPY[lang];
   const isRtl = lang === 'ar';
   const isDark = theme === 'dark';
@@ -283,115 +284,129 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
         }}
       >
         <div className="max-w-[560px] flex flex-col items-start">
-          <p
-            className="animate-fade-up text-[18px] sm:text-[21px] font-medium tracking-tight mb-2"
-            style={{ color: 'var(--ye-accent)', animationDelay: '0.05s' }}
-          >
-            {copy.hero.greeting}
-          </p>
-
-          <h1
-            className={`font-extrabold select-none ${
-              isRtl
-                ? 'text-[clamp(3.1rem,6.4vw,5.4rem)] leading-[1.08]'
-                : 'text-[clamp(3.4rem,7vw,6.1rem)] leading-[0.92] tracking-[-0.04em]'
-            }`}
-          >
-            <span
-              className="block animate-hero-reveal text-[var(--ye-text)]"
-              style={{ animationDelay: '0.12s' }}
-            >
-              {copy.hero.firstName}
-            </span>
-            <span
-              className="block animate-hero-reveal"
-              style={{ color: 'var(--ye-accent)', animationDelay: '0.22s' }}
-            >
-              {copy.hero.lastName}
-            </span>
-          </h1>
-
-          <p
-            className="animate-fade-up mt-4 sm:mt-5 text-[19px] sm:text-[24px] font-semibold tracking-tight text-[var(--ye-text)]"
-            style={{ animationDelay: '0.32s' }}
-          >
-            {copy.hero.role}
-          </p>
-
-          <p
-            className={`animate-fade-up mt-3 text-[14.5px] sm:text-[15.5px] leading-[1.65] max-w-[40ch] ${
-              isDark ? 'text-[#C2D0D0]' : 'text-[var(--ye-muted)]'
-            }`}
-            style={{ animationDelay: '0.4s' }}
-          >
-            {copy.hero.description}
-          </p>
-
-          {/* Dual Magnetic Pill CTAs */}
-          <div
-            className="animate-fade-up mt-7 sm:mt-8 flex flex-wrap items-center gap-3.5"
-            style={{ animationDelay: '0.48s' }}
-          >
-            <MagneticButton href="#portal" className="rounded-full">
-              <span
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-[13.5px] font-semibold whitespace-nowrap transition-all duration-200 hover:brightness-105 shadow-sm"
-                style={{
-                  backgroundColor: 'var(--ye-accent)',
-                  color: 'var(--ye-accent-ink)',
-                }}
+          {loading.profile || errors.profile ? (
+            <div className="w-full">
+              <SectionStatus
+                loading={loading.profile}
+                error={errors.profile}
+                lang={lang}
+                resourceEn="profile"
+                resourceAr="الملف الشخصي"
+              />
+            </div>
+          ) : (
+            <>
+              <p
+                className="animate-fade-up text-[18px] sm:text-[21px] font-medium tracking-tight mb-2"
+                style={{ color: 'var(--ye-accent)', animationDelay: '0.05s' }}
               >
-                <span>{copy.hero.ctaPrimary}</span>
-                <ArrowPrimary className="w-4 h-4" strokeWidth={2.2} />
-              </span>
-            </MagneticButton>
+                {copy.hero.greeting}
+              </p>
 
-            <MagneticButton
-              href="#about"
-              className="gap-2 px-6 py-3 rounded-full text-[13.5px] font-medium border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] transition-colors whitespace-nowrap backdrop-blur-xs"
-            >
-              <span>{copy.hero.ctaSecondary}</span>
-              <ArrowDown className="w-3.5 h-3.5" strokeWidth={2} />
-            </MagneticButton>
-          </div>
+              <h1
+                className={`font-extrabold select-none ${
+                  isRtl
+                    ? 'text-[clamp(3.1rem,6.4vw,5.4rem)] leading-[1.08]'
+                    : 'text-[clamp(3.4rem,7vw,6.1rem)] leading-[0.92] tracking-[-0.04em]'
+                }`}
+              >
+                <span
+                  className="block animate-hero-reveal text-[var(--ye-text)]"
+                  style={{ animationDelay: '0.12s' }}
+                >
+                  {copy.hero.firstName}
+                </span>
+                <span
+                  className="block animate-hero-reveal"
+                  style={{ color: 'var(--ye-accent)', animationDelay: '0.22s' }}
+                >
+                  {copy.hero.lastName}
+                </span>
+              </h1>
 
-          {/* Circular Social Icon Row */}
-          <div
-            className="animate-fade-up mt-7 flex items-center gap-3"
-            style={{ animationDelay: '0.56s' }}
-          >
-            {isSafeHttpUrl(profile.githubUrl) && (
-              <MagneticButton
-                href={profile.githubUrl}
-                external
-                ariaLabel="GitHub"
-                strength={0.3}
-                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+              <p
+                className="animate-fade-up mt-4 sm:mt-5 text-[19px] sm:text-[24px] font-semibold tracking-tight text-[var(--ye-text)]"
+                style={{ animationDelay: '0.32s' }}
               >
-                <Github className="w-4 h-4" strokeWidth={1.75} />
-              </MagneticButton>
-            )}
-            {isSafeHttpUrl(profile.linkedinUrl) && (
-              <MagneticButton
-                href={profile.linkedinUrl}
-                external
-                ariaLabel="LinkedIn"
-                strength={0.3}
-                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+                {copy.hero.role}
+              </p>
+
+              <p
+                className={`animate-fade-up mt-3 text-[14.5px] sm:text-[15.5px] leading-[1.65] max-w-[40ch] ${
+                  isDark ? 'text-[#C2D0D0]' : 'text-[var(--ye-muted)]'
+                }`}
+                style={{ animationDelay: '0.4s' }}
               >
-                <Linkedin className="w-4 h-4" strokeWidth={1.75} />
-              </MagneticButton>
-            )}
-            {profile.email.trim() && (
-              <MagneticButton
-                href={`mailto:${profile.email}`}
-                ariaLabel="Email Youssef Elsayed"
-                strength={0.3}
-                className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+                {copy.hero.description}
+              </p>
+
+              {/* Dual Magnetic Pill CTAs */}
+              <div
+                className="animate-fade-up mt-7 sm:mt-8 flex flex-wrap items-center gap-3.5"
+                style={{ animationDelay: '0.48s' }}
               >
-                <Mail className="w-4 h-4" strokeWidth={1.75} />
-              </MagneticButton>
-            )}
-          </div>
+                <MagneticButton href="#portal" className="rounded-full">
+                  <span
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-[13.5px] font-semibold whitespace-nowrap transition-all duration-200 hover:brightness-105 shadow-sm"
+                    style={{
+                      backgroundColor: 'var(--ye-accent)',
+                      color: 'var(--ye-accent-ink)',
+                    }}
+                  >
+                    <span>{copy.hero.ctaPrimary}</span>
+                    <ArrowPrimary className="w-4 h-4" strokeWidth={2.2} />
+                  </span>
+                </MagneticButton>
+
+                <MagneticButton
+                  href="#about"
+                  className="gap-2 px-6 py-3 rounded-full text-[13.5px] font-medium border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] transition-colors whitespace-nowrap backdrop-blur-xs"
+                >
+                  <span>{copy.hero.ctaSecondary}</span>
+                  <ArrowDown className="w-3.5 h-3.5" strokeWidth={2} />
+                </MagneticButton>
+              </div>
+
+              {/* Circular Social Icon Row */}
+              <div
+                className="animate-fade-up mt-7 flex items-center gap-3"
+                style={{ animationDelay: '0.56s' }}
+              >
+                {isSafeHttpUrl(profile.githubUrl) && (
+                  <MagneticButton
+                    href={profile.githubUrl}
+                    external
+                    ariaLabel="GitHub"
+                    strength={0.3}
+                    className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+                  >
+                    <Github className="w-4 h-4" strokeWidth={1.75} />
+                  </MagneticButton>
+                )}
+                {isSafeHttpUrl(profile.linkedinUrl) && (
+                  <MagneticButton
+                    href={profile.linkedinUrl}
+                    external
+                    ariaLabel="LinkedIn"
+                    strength={0.3}
+                    className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+                  >
+                    <Linkedin className="w-4 h-4" strokeWidth={1.75} />
+                  </MagneticButton>
+                )}
+                {profile.email.trim() && (
+                  <MagneticButton
+                    href={`mailto:${profile.email}`}
+                    ariaLabel="Email Youssef Elsayed"
+                    strength={0.3}
+                    className="w-10 h-10 rounded-full border border-[var(--ye-border)] text-[var(--ye-text)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors backdrop-blur-xs"
+                  >
+                    <Mail className="w-4 h-4" strokeWidth={1.75} />
+                  </MagneticButton>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 

@@ -8,12 +8,15 @@ interface AdminSettingsProps {
 }
 
 export function AdminSettings({ lang }: AdminSettingsProps) {
-  const { settings, updateSettings } = usePortfolio();
+  const { settings, settingsLoaded, loading, errors, updateSettings } = usePortfolio();
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const timerRef = useRef<number | null>(null);
+
+  const loadFailed = Boolean(errors.settings) || (!loading.settings && !settingsLoaded);
+  const isBlocked = loading.settings || loadFailed;
 
   useEffect(() => {
     setDraft(settings);
@@ -34,6 +37,15 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (isBlocked) {
+      setError(
+        errors.settings ||
+          (lang === 'en'
+            ? 'Site settings have not loaded from the server. Saving is disabled until loading succeeds.'
+            : 'لم يتم تحميل إعدادات الموقع من السيرفر. تم تعطيل الحفظ حتى ينجح التحميل.')
+      );
+      return;
+    }
     if (!draft.siteTitle.trim()) {
       setError(lang === 'en' ? 'Site title is required.' : 'عنوان الموقع مطلوب.');
       return;
@@ -69,8 +81,8 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
 
         <button
           type="submit"
-          disabled={isSaving}
-          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto disabled:opacity-60"
+          disabled={isSaving || isBlocked}
+          className="px-5 py-2.5 text-[13px] font-semibold cursor-pointer whitespace-nowrap self-start sm:self-auto disabled:opacity-60 disabled:cursor-not-allowed"
           style={{
             backgroundColor: 'var(--ye-accent)',
             color: 'var(--ye-accent-ink)',
@@ -79,6 +91,21 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
           {isSaving ? (lang === 'en' ? 'Saving...' : 'جارٍ الحفظ...') : (lang === 'en' ? 'Save Settings' : 'حفظ الإعدادات')}
         </button>
       </div>
+
+      {loading.settings && (
+        <div role="status" className="px-4 py-3 text-[13px] text-[var(--ye-muted)] border border-dashed border-[var(--ye-border)]">
+          {lang === 'en' ? 'Loading settings from the server...' : 'جارٍ تحميل الإعدادات من السيرفر...'}
+        </div>
+      )}
+
+      {!loading.settings && loadFailed && (
+        <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
+          {lang === 'en'
+            ? 'Could not load current settings from the server. Saving is disabled to prevent overwriting saved values.'
+            : 'تعذر تحميل الإعدادات الحالية من السيرفر. تم تعطيل الحفظ لتجنب استبدال القيم المحفوظة.'}
+          {errors.settings ? ` (${errors.settings})` : ''}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="px-4 py-3 text-[13px] text-rose-400 border border-rose-500/40 bg-rose-500/10">
@@ -93,6 +120,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
         </div>
       )}
 
+      <fieldset disabled={isBlocked} className="space-y-8 disabled:opacity-70">
       <section className="bg-[var(--ye-surface)] border border-[var(--ye-border)] p-6 space-y-4">
         <h2 className="text-[15px] font-bold">
           {lang === 'en' ? 'Website Information' : 'معلومات الموقع'}
@@ -168,6 +196,7 @@ export function AdminSettings({ lang }: AdminSettingsProps) {
           />
         </div>
       </section>
+      </fieldset>
     </form>
   );
 }

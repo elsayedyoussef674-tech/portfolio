@@ -99,6 +99,7 @@ export interface ProfileData {
   location: LocalizedText;
   githubUrl: string;
   linkedinUrl: string;
+  whatsappUrl: string;
 }
 
 export interface SiteSettings {
@@ -184,6 +185,7 @@ export const INITIAL_PROFILE: ProfileData = {
   location: { en: 'Alexandria, Egypt', ar: 'الإسكندرية، مصر' },
   githubUrl: 'https://github.com/elsayedyoussef674-tech',
   linkedinUrl: '',
+  whatsappUrl: '',
 };
 
 export const INITIAL_PROJECTS: ProjectItem[] = [

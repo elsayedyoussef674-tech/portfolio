@@ -51,12 +51,6 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
                 : 'الشهادات ومسيرة التعلّم المستمر.'}
             </h2>
           </div>
-
-          <p className="text-[13.5px] text-[var(--ye-muted)] max-w-[38ch]">
-            {lang === 'en'
-              ? 'Placeholder entries are shown for design preview and can be edited or removed in the Admin Dashboard.'
-              : 'السجلات الحالية نموذجية لغرض التصميم، ويمكن تعديلها أو استبدالها من لوحة التحكم.'}
-          </p>
         </div>
 
         {loading.certificates || errors.certificates ? (

@@ -15,6 +15,7 @@ import {
 import { LangMode } from '../data/siteContent';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { resolveProjectSkillIds } from '../utils/skills';
+import { MAX_ACTIVITY_ENTRIES, readStoredActivity, writeStoredActivity } from '../utils/activity';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
 export interface ApiProjectCategory {
@@ -44,6 +45,7 @@ interface PortfolioStoreState {
 
 interface PortfolioContextValue extends PortfolioStoreState {
   settingsLoaded: boolean;
+  profileLoaded: boolean;
   loading: LoadingMap;
   errors: ErrorMap;
   getCategoryLabel: (nameEn: string, lang: LangMode) => string;
@@ -77,6 +79,7 @@ const EMPTY_PROFILE: ProfileData = {
   location: { en: '', ar: '' },
   githubUrl: '',
   linkedinUrl: '',
+  whatsappUrl: '',
 };
 
 const EMPTY_STATE: PortfolioStoreState = {
@@ -116,10 +119,14 @@ const INITIAL_ERRORS: ErrorMap = {
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<PortfolioStoreState>(EMPTY_STATE);
+  const [state, setState] = useState<PortfolioStoreState>(() => ({
+    ...EMPTY_STATE,
+    activity: readStoredActivity(),
+  }));
   const [loading, setLoading] = useState<LoadingMap>(INITIAL_LOADING);
   const [errors, setErrors] = useState<ErrorMap>(INITIAL_ERRORS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const apiDatesRef = useRef<
     Record<string, { startDate?: string; endDate?: string | null; issueDate?: string | null }>
   >({});
@@ -466,6 +473,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       email: string;
       github_url: string;
       linkedin_url: string;
+      whatsapp_url?: string;
       profile_image: string | null;
     };
 
@@ -523,9 +531,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             email: apiProfile.email ?? '',
             githubUrl: apiProfile.github_url ?? '',
             linkedinUrl: apiProfile.linkedin_url ?? '',
+            whatsappUrl: apiProfile.whatsapp_url ?? '',
           },
         }));
         setResourceError('profile', null);
+        setProfileLoaded(true);
       })
       .catch((error: unknown) => {
         if (!isActive) return;
@@ -595,15 +605,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     en: string,
     ar: string,
     target: string
-  ): ActivityEntry[] => [
-    {
-      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      action: { en, ar },
-      target,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-    ...current.slice(0, 7),
-  ];
+  ): ActivityEntry[] => {
+    const next = [
+      {
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        action: { en, ar },
+        target,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...current.slice(0, MAX_ACTIVITY_ENTRIES - 1),
+    ];
+    writeStoredActivity(next);
+    return next;
+  };
 
   const getCategoryLabel = (nameEn: string, lang: LangMode): string => {
     const match = state.categories.find((cat) => cat.name_en === nameEn);
@@ -616,6 +630,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const value: PortfolioContextValue = {
     ...state,
     settingsLoaded,
+    profileLoaded,
     loading,
     errors,
     getCategoryLabel,
@@ -644,6 +659,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       formData.append('email', next.email.trim());
       formData.append('github_url', next.githubUrl.trim());
       formData.append('linkedin_url', next.linkedinUrl.trim());
+      formData.append('whatsapp_url', next.whatsappUrl.trim());
       if (imageFile) formData.append('profile_image', imageFile);
       const saved = await apiUpload<{ profile_image: string | null }>('/profile/', 'PATCH', formData);
       const persisted = { ...next, profileImage: saved.profile_image ? new URL(saved.profile_image, API_ORIGIN).toString() : '' };

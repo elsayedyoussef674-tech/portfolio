@@ -73,6 +73,7 @@ REAL_PROFILE_DEFAULTS = {
     "email": "elsayedyoussef674@gmail.com",
     "github_url": "https://github.com/elsayedyoussef674-tech",
     "linkedin_url": "",
+    "whatsapp_url": "",
 }
 
 REAL_SETTINGS_DEFAULTS = {

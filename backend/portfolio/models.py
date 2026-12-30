@@ -28,6 +28,7 @@ class Profile(models.Model):
     email = models.EmailField(blank=True)
     github_url = models.URLField(blank=True)
     linkedin_url = models.URLField(blank=True)
+    whatsapp_url = models.URLField(blank=True, default="")
 
     profile_image = models.ImageField(
         upload_to="profile/images/",

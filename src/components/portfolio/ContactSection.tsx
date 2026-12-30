@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Github, Linkedin, Mail, MapPin, Send, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Github, Linkedin, Mail, MapPin, MessageCircle, Send, ShieldCheck } from 'lucide-react';
 import { LangMode } from '../../data/siteContent';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { apiMutation } from '../../services/api';
@@ -127,6 +127,18 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
                   >
                     <Linkedin className="w-4 h-4" />
                     <span>LinkedIn</span>
+                  </a>
+                )}
+
+                {isSafeHttpUrl(profile.whatsappUrl) && (
+                  <a
+                    href={profile.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[12.5px] font-medium border border-[var(--ye-border)] hover:border-[var(--ye-accent)] hover:text-[var(--ye-accent)] transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{lang === 'en' ? 'WhatsApp' : 'واتساب'}</span>
                   </a>
                 )}
               </div>
@@ -289,7 +301,7 @@ export function ContactSection({ lang, onOpenAdmin }: ContactSectionProps) {
             className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[var(--ye-muted)] hover:text-[var(--ye-accent)] transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-            <span>{lang === 'en' ? 'Admin Dashboard (Preview)' : 'لوحة التحكم (معاينة)'}</span>
+            <span>{lang === 'en' ? 'Admin Dashboard' : 'لوحة التحكم'}</span>
           </button>
         </div>
       </div>

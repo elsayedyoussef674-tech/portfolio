@@ -60,6 +60,7 @@ interface ProfileRecord {
   email: string;
   github_url: string;
   linkedin_url: string;
+  whatsapp_url: string;
   profile_image: string | null;
   resume: string | null;
   updated_at: string;
@@ -250,6 +251,7 @@ const profile: ProfileRecord = {
   email: 'elsayedyoussef674@gmail.com',
   github_url: 'https://github.com/elsayedyoussef674-tech',
   linkedin_url: '',
+  whatsapp_url: '',
   profile_image: '/assets/aistudio/image_fa7b524f.png',
   resume: null,
   updated_at: nowIso(),
@@ -1057,6 +1059,7 @@ const handleProfileUpdate = (req: Request, res: Response) => {
     'email',
     'github_url',
     'linkedin_url',
+    'whatsapp_url',
   ];
   for (const key of strFields) {
     if (typeof body[key] === 'string') {

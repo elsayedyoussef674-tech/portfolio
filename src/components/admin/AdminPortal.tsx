@@ -267,15 +267,6 @@ export function AdminPortal({
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'en' ? 'View Live Site' : 'عرض الموقع'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ye-muted)] hover:text-rose-500 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>{lang === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
-            </button>
           </div>
         </div>
       </aside>
@@ -351,15 +342,6 @@ export function AdminPortal({
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{lang === 'en' ? 'View Live Site' : 'عرض الموقع'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ye-muted)] hover:text-rose-500 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
           </button>
         </div>
       </aside>

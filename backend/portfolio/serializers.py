@@ -220,6 +220,10 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
 
 
 class ActivityLogSerializer(serializers.ModelSerializer):
+    # Model fields with editable=False are read-only by default in DRF.
+    # Accept the client-generated ID so retries remain idempotent.
+    event_id = serializers.UUIDField(required=False)
+
     class Meta:
         model = ActivityLog
         fields = ("event_id", "action_en", "action_ar", "target", "created_at")

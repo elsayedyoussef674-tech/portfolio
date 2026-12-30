@@ -21,7 +21,9 @@ const app = express();
 app.disable('x-powered-by');
 
 // This process serves only the compiled React application.
-// All /api and /media requests must be handled by the Django backend.
+// Production API and media URLs must point directly to the Django backend.
+app.use('/api', (_req, res) => res.status(404).json({ detail: 'Configure VITE_API_URL to point to Django.' }));
+app.use('/media', (_req, res) => res.status(404).json({ detail: 'Configure media hosting on the Django backend.' }));
 app.use(express.static(distDir));
 app.get('*', (_req, res) => {
   res.sendFile(indexFile);

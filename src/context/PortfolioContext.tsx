@@ -15,7 +15,7 @@ import {
 import { LangMode } from '../data/siteContent';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { resolveProjectSkillIds } from '../utils/skills';
-import { MAX_ACTIVITY_ENTRIES } from '../utils/activity';
+const MAX_ACTIVITY_ENTRIES = 8;
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
 export interface ApiProjectCategory {

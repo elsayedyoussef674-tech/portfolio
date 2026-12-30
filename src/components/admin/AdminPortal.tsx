@@ -454,6 +454,20 @@ export function AdminPortal({
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
+            {/* Sign Out — always available in the top bar */}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label={lang === 'en' ? 'Sign out' : 'تسجيل الخروج'}
+              title={lang === 'en' ? 'Sign out' : 'تسجيل الخروج'}
+              className="inline-flex items-center gap-2 px-2.5 py-2 border border-[var(--ye-border)] text-[var(--ye-muted)] hover:text-rose-500 hover:border-rose-500 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline text-[12px] font-medium">
+                {lang === 'en' ? 'Sign Out' : 'تسجيل الخروج'}
+              </span>
+            </button>
+
             {/* Notifications Dropdown */}
             <div ref={notifRef} className="relative">
               <button

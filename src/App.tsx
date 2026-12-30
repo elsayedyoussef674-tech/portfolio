@@ -66,7 +66,7 @@ function AppShell() {
   const [theme, setTheme] = useState<ThemeMode>(() => readVisitorTheme() ?? settings.defaultTheme);
   const [lang, setLang] = useState<LangMode>(() => readVisitorLang() ?? settings.defaultLanguage);
   const [view, setView] = useState<AppView>(() => {
-    const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+    const isAdminPath = window.location.pathname.replace(/\/+$/, '') === '/admin';
     const isPasswordReset = new URLSearchParams(window.location.search).get('reset_password') === '1';
     return isAdminPath || isPasswordReset ? 'admin' : 'home';
   });
@@ -75,7 +75,7 @@ function AppShell() {
   // Keep the admin view addressable so refreshes and direct links reopen it.
   useEffect(() => {
     const syncViewFromLocation = () => {
-      const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+      const isAdminPath = window.location.pathname.replace(/\/+$/, '') === '/admin';
       const isPasswordReset = new URLSearchParams(window.location.search).get('reset_password') === '1';
       setView(isAdminPath || isPasswordReset ? 'admin' : 'home');
     };
@@ -85,7 +85,7 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+    const isAdminPath = window.location.pathname.replace(/\/+$/, '') === '/admin';
 
     if (view === 'admin' && !isAdminPath) {
       window.history.pushState({}, '', `/admin${window.location.search}`);

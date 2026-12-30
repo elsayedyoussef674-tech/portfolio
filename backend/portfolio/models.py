@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 
@@ -298,3 +300,18 @@ class SiteSettings(models.Model):
 
     def __str__(self):
         return self.site_title
+
+class ActivityLog(models.Model):
+    event_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    action_en = models.CharField(max_length=200)
+    action_ar = models.CharField(max_length=200)
+    target = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Activity Log"
+        verbose_name_plural = "Activity Logs"
+
+    def __str__(self):
+        return f"{self.action_en}: {self.target}"

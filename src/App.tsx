@@ -65,11 +65,34 @@ function AppShell() {
   const { settings, settingsLoaded } = usePortfolio();
   const [theme, setTheme] = useState<ThemeMode>(() => readVisitorTheme() ?? settings.defaultTheme);
   const [lang, setLang] = useState<LangMode>(() => readVisitorLang() ?? settings.defaultLanguage);
-  const [view, setView] = useState<AppView>(() =>
-    // Password reset emails return to "/" with this query parameter.
-    new URLSearchParams(window.location.search).get('reset_password') === '1' ? 'admin' : 'home'
-  );
+  const [view, setView] = useState<AppView>(() => {
+    const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+    const isPasswordReset = new URLSearchParams(window.location.search).get('reset_password') === '1';
+    return isAdminPath || isPasswordReset ? 'admin' : 'home';
+  });
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+
+  // Keep the admin view addressable so refreshes and direct links reopen it.
+  useEffect(() => {
+    const syncViewFromLocation = () => {
+      const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+      const isPasswordReset = new URLSearchParams(window.location.search).get('reset_password') === '1';
+      setView(isAdminPath || isPasswordReset ? 'admin' : 'home');
+    };
+
+    window.addEventListener('popstate', syncViewFromLocation);
+    return () => window.removeEventListener('popstate', syncViewFromLocation);
+  }, []);
+
+  useEffect(() => {
+    const isAdminPath = window.location.pathname.replace(/\\/+$/, '') === '/admin';
+
+    if (view === 'admin' && !isAdminPath) {
+      window.history.pushState({}, '', `/admin${window.location.search}`);
+    } else if (view !== 'admin' && isAdminPath) {
+      window.history.pushState({}, '', '/');
+    }
+  }, [view]);
 
   // Capture initial HTML fallback metadata once before any dynamic updates
   const fallbackMetaRef = useRef<{

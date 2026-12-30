@@ -143,7 +143,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
         if remove_thumbnail and not replacing_thumbnail:
             if old_thumbnail:
-                old_thumbnail.delete(save=False)
+                delete_media_file_if_unreferenced(old_thumbnail.storage, old_thumbnail.name)
             updated.thumbnail = None
             updated.save(update_fields=["thumbnail"])
         elif old_thumbnail and old_thumbnail.name != updated.thumbnail.name:

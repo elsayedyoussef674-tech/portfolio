@@ -102,6 +102,11 @@ class ProjectSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"gallery": "Gallery entries must be safe image URLs."})
         return attrs
 
+    def create(self, validated_data):
+        # This UI-only flag applies to existing projects, not model creation.
+        validated_data.pop("remove_thumbnail", None)
+        return super().create(validated_data)
+
     def update(self, instance, validated_data):
         remove_thumbnail = validated_data.pop("remove_thumbnail", False)
         old_thumbnail = instance.thumbnail

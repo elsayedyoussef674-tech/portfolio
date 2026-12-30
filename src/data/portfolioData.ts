@@ -158,34 +158,6 @@ export const INITIAL_SETTINGS: SiteSettings = {
   ownerEmail: 'elsayedyoussef674@gmail.com',
 };
 
-export const INITIAL_ACTIVITY: ActivityEntry[] = [
-  {
-    id: 'act-1',
-    action: { en: 'Published sample project', ar: 'تم نشر مشروع نموذجي' },
-    target: 'Customer Retention & Churn Analytics',
-    time: 'Today',
-  },
-  {
-    id: 'act-2',
-    action: { en: 'Updated portrait reveal assets', ar: 'تم تحديث صور العرض التفاعلي' },
-    target: 'Hero Section',
-    time: 'Today',
-  },
-  {
-    id: 'act-3',
-    action: { en: 'Saved draft project', ar: 'تم حفظ مسودة مشروع' },
-    target: 'Arabic Feedback Sentiment Explorer',
-    time: 'Yesterday',
-  },
-  {
-    id: 'act-4',
-    action: { en: 'Verified education profile', ar: 'تم تحديث بيانات التعليم' },
-    target: 'Alexandria National University',
-    time: '2 days ago',
-  },
-];
-
-
 // Categories created in the dashboard have no built-in label, so fall back to their name.
 export function categoryLabel(name: string, lang: 'en' | 'ar'): string {
   return (CATEGORY_LABELS as Partial<Record<string, LocalizedText>>)[name]?.[lang] ?? name;

@@ -18,6 +18,7 @@ from .models import (
 )
 
 from .throttling import rate_limit
+from .media_utils import delete_media_file_if_unreferenced, is_media_file_referenced
 
 from .serializers import (
     ProfileSerializer,
@@ -102,9 +103,9 @@ class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
         super().perform_destroy(instance)
 
         if thumbnail:
-            thumbnail.delete(save=False)
+            delete_media_file_if_unreferenced(thumbnail.storage, thumbnail.name)
         if cover_image and cover_image.name != (thumbnail.name if thumbnail else None):
-            cover_image.delete(save=False)
+            delete_media_file_if_unreferenced(cover_image.storage, cover_image.name)
 
     def get_queryset(self):
         queryset = Project.objects.select_related("category").prefetch_related("skills")
@@ -159,7 +160,7 @@ class CertificateDetailView(generics.RetrieveUpdateDestroyAPIView):
         image = instance.image
         super().perform_destroy(instance)
         if image:
-            image.delete(save=False)
+            delete_media_file_if_unreferenced(image.storage, image.name)
 
 
 class EducationListView(generics.ListCreateAPIView):
@@ -186,22 +187,14 @@ class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
     permission_classes = [IsAdminUserOnly]
 
     def perform_destroy(self, instance):
-        from rest_framework.exceptions import ValidationError
-        from django.conf import settings
-        from .models import Project
-
-        file_url = instance.file.url
-        request = self.request
-        absolute_url = request.build_absolute_uri(file_url) if request else file_url
-        for project in Project.objects.only("id", "gallery").iterator():
-            gallery_urls = project.gallery if isinstance(project.gallery, list) else []
-            if file_url in gallery_urls or absolute_url in gallery_urls:
-                raise ValidationError({
-                    "file": "This image is used in a project gallery. Remove it from the project first."
-                })
-
-        instance.file.delete(save=False)
-        instance.delete()
+        file_name = instance.file.name
+        if is_media_file_referenced(file_name, exclude_media_asset_id=instance.pk):
+            raise APIValidationError({
+                "file": "This file is still used elsewhere. Remove its references before deleting it."
+            })
+        storage = instance.file.storage
+        super().perform_destroy(instance)
+        delete_media_file_if_unreferenced(storage, file_name)
 
 
 class ContactRateThrottle(AnonRateThrottle):

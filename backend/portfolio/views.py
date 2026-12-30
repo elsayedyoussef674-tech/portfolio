@@ -387,7 +387,7 @@ class AdminActivityLogListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         event_id = serializer.validated_data.get("event_id")
         if event_id:
-            ActivityLog.objects.get_or_create(
+            serializer.instance, _ = ActivityLog.objects.get_or_create(
                 event_id=event_id,
                 defaults={
                     "action_en": serializer.validated_data["action_en"],

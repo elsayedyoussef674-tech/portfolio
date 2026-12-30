@@ -15,7 +15,7 @@ import {
 import { LangMode } from '../data/siteContent';
 import { displayYear, resolvePreservedDate } from '../utils/dates';
 import { resolveProjectSkillIds } from '../utils/skills';
-import { MAX_ACTIVITY_ENTRIES, readStoredActivity, writeStoredActivity } from '../utils/activity';
+import { MAX_ACTIVITY_ENTRIES } from '../utils/activity';
 import { API_ORIGIN, apiMutation, apiRequest, apiUpload } from '../services/api';
 
 export interface ApiProjectCategory {
@@ -121,7 +121,7 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PortfolioStoreState>(() => ({
     ...EMPTY_STATE,
-    activity: readStoredActivity(),
+    activity: [],
   }));
   const [loading, setLoading] = useState<LoadingMap>(INITIAL_LOADING);
   const [errors, setErrors] = useState<ErrorMap>(INITIAL_ERRORS);
@@ -603,23 +603,49 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Load the latest activity entries from Django/MariaDB for every admin session.
+  useEffect(() => {
+    let isActive = true;
+    apiRequest<Array<{ event_id: string; action_en: string; action_ar: string; target: string; created_at: string }>>('/admin/activity/')
+      .then((records) => {
+        if (!isActive || !Array.isArray(records)) return;
+        setState((current) => ({
+          ...current,
+          activity: records.map((record) => ({
+            id: record.event_id,
+            action: { en: record.action_en, ar: record.action_ar },
+            target: record.target,
+            time: new Date(record.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          })),
+        }));
+      })
+      .catch(() => {
+        if (isActive) setState((current) => ({ ...current, activity: [] }));
+      });
+    return () => { isActive = false; };
+  }, []);
+
   const pushActivity = (
     current: ActivityEntry[],
     en: string,
     ar: string,
     target: string
   ): ActivityEntry[] => {
-    const next = [
-      {
-        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        action: { en, ar },
-        target,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-      ...current.slice(0, MAX_ACTIVITY_ENTRIES - 1),
-    ];
-    writeStoredActivity(next);
-    return next;
+    const id = crypto.randomUUID();
+    const entry = {
+      id,
+      action: { en, ar },
+      target,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    // The event ID makes retries and React Strict Mode duplicate invocations idempotent.
+    void apiMutation('/admin/activity/', 'POST', {
+      event_id: id,
+      action_en: en,
+      action_ar: ar,
+      target,
+    }).catch(() => undefined);
+    return [entry, ...current.slice(0, MAX_ACTIVITY_ENTRIES - 1)];
   };
 
   const getCategoryLabel = (nameEn: string, lang: LangMode): string => {

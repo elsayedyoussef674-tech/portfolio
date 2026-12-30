@@ -326,6 +326,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       title_en: string;
       title_ar: string;
       issuer: string;
+      description_en: string;
+      description_ar: string;
       issue_date: string | null;
       credential_id: string;
       credential_url: string;
@@ -355,6 +357,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
               ar: certificate.title_ar || certificate.title_en,
             },
             organization: certificate.issuer,
+            description: { en: certificate.description_en || '', ar: certificate.description_ar || certificate.description_en || '' },
             issueDate: displayYear(certificate.issue_date),
             credentialId: certificate.credential_id || '',
             verificationUrl: certificate.credential_url || '',
@@ -808,6 +811,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       formData.append('title_en', cert.name.en.trim());
       formData.append('title_ar', cert.name.ar.trim());
       formData.append('issuer', cert.organization.trim());
+      formData.append('description_en', cert.description.en);
+      formData.append('description_ar', cert.description.ar);
       formData.append('issue_date', resolvedIssueDate);
       formData.append('credential_id', cert.credentialId.trim());
       formData.append('credential_url', cert.verificationUrl.trim());

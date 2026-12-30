@@ -54,6 +54,7 @@ export interface CertificateItem {
   id: string;
   name: LocalizedText;
   organization: string;
+  description: LocalizedText;
   issueDate: string;
   credentialId: string;
   verificationUrl: string;

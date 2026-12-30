@@ -150,23 +150,17 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
           className="absolute inset-0 transition-colors duration-300"
           style={{
             background: isDark
-              ? isRtl
-                ? 'radial-gradient(ellipse 60% 56% at 24% 48%, rgba(0, 214, 192, 0.14), #02090B 72%)'
-                : 'radial-gradient(ellipse 60% 56% at 76% 48%, rgba(0, 214, 192, 0.14), #02090B 72%)'
+              ? 'radial-gradient(ellipse 68% 62% at 50% 46%, rgba(0, 214, 192, 0.16), #02090B 76%)'
               : isRtl
-                ? 'radial-gradient(ellipse 46% 58% at 26% 48%, rgba(0, 169, 149, 0.16) 0%, rgba(232, 245, 243, 0.65) 42%, #FFFFFF 76%)'
-                : 'radial-gradient(ellipse 46% 58% at 74% 48%, rgba(0, 169, 149, 0.16) 0%, rgba(232, 245, 243, 0.65) 42%, #FFFFFF 76%)',
+                ? 'radial-gradient(ellipse 56% 62% at 46% 48%, rgba(0, 169, 149, 0.16) 0%, rgba(232, 245, 243, 0.65) 44%, #FFFFFF 78%)'
+                : 'radial-gradient(ellipse 56% 62% at 54% 48%, rgba(0, 169, 149, 0.16) 0%, rgba(232, 245, 243, 0.65) 44%, #FFFFFF 78%)',
           }}
         />
 
-        {/* Shared Pixel-Aligned Portrait Plane (feathered seamlessly on ALL 4 sides) */}
+        {/* Shared Pixel-Aligned Portrait Plane (full-bleed behind typography on all screen sizes) */}
         <div
           ref={portraitPlaneRef}
-          className={`absolute bottom-0 cursor-crosshair transition-transform duration-100 ease-out ${planeMaskClass} ${
-            isRtl
-              ? 'left-0 right-0 lg:right-auto lg:left-[-2%] xl:left-[3%]'
-              : 'left-0 right-0 lg:left-auto lg:right-[-2%] xl:right-[3%]'
-          } h-[90%] sm:h-[98%] lg:h-[104%] w-full lg:w-auto lg:aspect-[3/4] max-w-none`}
+          className={`absolute bottom-0 left-0 right-0 cursor-crosshair transition-transform duration-100 ease-out ${planeMaskClass} h-[90%] sm:h-[98%] lg:h-[104%] w-full max-w-none`}
           style={{
             transform: `translate3d(${motion.nx * 14}px, ${motion.ny * 8}px, 0) scale(${scrollScale})`,
             transformOrigin: 'center bottom',
@@ -227,18 +221,18 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
         </div>
       </div>
 
-      {/* Measured Edge & Reading Scrim — dissolves inner edge invisibly into page canvas */}
+      {/* Measured Edge & Reading Scrim — keeps text legible while keeping the portrait clearly visible behind it */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[2] hidden lg:block"
         style={{
           background: isDark
             ? isRtl
-              ? 'linear-gradient(270deg, #02090B 0%, rgba(2,9,11,0.82) 30%, rgba(2,9,11,0.2) 54%, transparent 74%)'
-              : 'linear-gradient(90deg, #02090B 0%, rgba(2,9,11,0.82) 30%, rgba(2,9,11,0.2) 54%, transparent 74%)'
+              ? 'linear-gradient(0deg, #02090B 0%, rgba(2,9,11,0.78) 28%, rgba(2,9,11,0.18) 60%, rgba(2,9,11,0.28) 100%), linear-gradient(270deg, rgba(2,9,11,0.58) 0%, rgba(2,9,11,0.22) 32%, transparent 58%)'
+              : 'linear-gradient(0deg, #02090B 0%, rgba(2,9,11,0.78) 28%, rgba(2,9,11,0.18) 60%, rgba(2,9,11,0.28) 100%), linear-gradient(90deg, rgba(2,9,11,0.58) 0%, rgba(2,9,11,0.22) 32%, transparent 58%)'
             : isRtl
-              ? 'linear-gradient(270deg, #FFFFFF 0%, rgba(255,255,255,0.96) 36%, rgba(255,255,255,0.45) 56%, transparent 76%)'
-              : 'linear-gradient(90deg, #FFFFFF 0%, rgba(255,255,255,0.96) 36%, rgba(255,255,255,0.45) 56%, transparent 76%)',
+              ? 'linear-gradient(270deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 34%, rgba(255,255,255,0.14) 60%, transparent 80%)'
+              : 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 34%, rgba(255,255,255,0.14) 60%, transparent 80%)',
         }}
       />
 

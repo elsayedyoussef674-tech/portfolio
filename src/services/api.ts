@@ -1,5 +1,5 @@
 const API_BASE_URL: string = (
-  import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000/api`
+  import.meta.env.VITE_API_URL || '/api'
 ).replace(/\/+$/, '');
 export const API_ORIGIN = new URL(API_BASE_URL, window.location.origin).origin;
 

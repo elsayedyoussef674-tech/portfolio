@@ -156,6 +156,9 @@ export function CertificationsSection({ lang }: CertificationsSectionProps) {
                 <p className="text-[14px] text-[var(--ye-muted)]">
                   {activeCert.organization} · {activeCert.issueDate}
                 </p>
+                {(activeCert.description[lang] || activeCert.description.en).trim() && (
+                  <p className="text-[14px] leading-relaxed text-[var(--ye-muted)] whitespace-pre-line">{activeCert.description[lang] || activeCert.description.en}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[var(--ye-border)] text-[13px]">

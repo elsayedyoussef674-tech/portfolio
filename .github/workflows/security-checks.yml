@@ -62,7 +62,7 @@ jobs:
         run: pip-audit -r backend/requirements.txt
 
       - name: Scan Django code with Bandit
-        run: bandit -r backend/portfolio -ll
+        run: bandit -r backend/portfolio backend/config backend/manage.py -ll -x '*/tests.py'
 
       - name: Django system check
         working-directory: backend
@@ -77,6 +77,9 @@ jobs:
   secrets:
     name: Secret scanning
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Checkout full history
         uses: actions/checkout@v4
@@ -85,3 +88,5 @@ jobs:
 
       - name: Scan repository for secrets
         uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

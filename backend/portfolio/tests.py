@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import ActivityLog, Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings, Skill
+from .models import ActivityLog, Certificate, ContactMessage, Education, MediaAsset, Project, ProjectCategory, Profile, SiteSettings, Skill
 
 
 @override_settings(
@@ -211,6 +211,49 @@ class SecurityAndRegressionTests(TestCase):
             format="multipart",
         )
         self.assertEqual(media_response.status_code, 400)
+
+    def test_media_library_cannot_delete_files_used_by_projects_or_gallery(self):
+        def png():
+            buffer = io.BytesIO()
+            Image.new("RGB", (8, 8), "white").save(buffer, "PNG")
+            return SimpleUploadedFile("shared.png", buffer.getvalue(), content_type="image/png")
+
+        self.authenticate_admin()
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            uploaded = self.client.post(
+                "/api/media/",
+                {"file": png(), "name": "Shared image", "folder": "projects"},
+                format="multipart",
+            )
+            self.assertEqual(uploaded.status_code, 201)
+            asset = MediaAsset.objects.get(pk=uploaded.data["id"])
+            file_path = asset.file.path
+            file_url = asset.file.url
+
+            category = ProjectCategory.objects.create(name_en="Analytics", slug="shared-media")
+            project = Project.objects.create(
+                title_en="Shared image project",
+                slug="shared-image-project",
+                category=category,
+                thumbnail=asset.file.name,
+            )
+
+            blocked_thumbnail = self.client.delete(f"/api/media/{asset.pk}/")
+            self.assertEqual(blocked_thumbnail.status_code, 400)
+            self.assertTrue(os.path.exists(file_path))
+            self.assertTrue(MediaAsset.objects.filter(pk=asset.pk).exists())
+
+            project.thumbnail = None
+            project.gallery = [file_url]
+            project.save(update_fields=["thumbnail", "gallery"])
+            blocked_gallery = self.client.delete(f"/api/media/{asset.pk}/")
+            self.assertEqual(blocked_gallery.status_code, 400)
+            self.assertTrue(os.path.exists(file_path))
+
+            project.delete()
+            deleted = self.client.delete(f"/api/media/{asset.pk}/")
+            self.assertEqual(deleted.status_code, 204)
+            self.assertFalse(os.path.exists(file_path))
 
     def test_certificate_image_limit_and_file_cleanup(self):
         def png(side):

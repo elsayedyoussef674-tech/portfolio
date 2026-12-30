@@ -1,5 +1,6 @@
 from urllib.parse import urlsplit
 
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
 from .models import (
@@ -16,15 +17,34 @@ from .models import (
 )
 
 
-def validate_image_size(image):
-    if image and image.size > 5 * 1024 * 1024:
+def validate_image_file(image):
+    if not image:
+        return image
+
+    if image.size > 5 * 1024 * 1024:
         raise serializers.ValidationError("Image size must not exceed 5 MB.")
+
+    allowed_formats = {"JPEG", "PNG", "WEBP"}
+    try:
+        image.seek(0)
+        with Image.open(image) as uploaded_image:
+            image_format = uploaded_image.format
+            if image_format not in allowed_formats:
+                raise serializers.ValidationError("Only JPG, PNG, and WebP images are allowed.")
+            uploaded_image.verify()
+    except serializers.ValidationError:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        raise serializers.ValidationError("The uploaded file is not a valid image.")
+    finally:
+        image.seek(0)
+
     return image
 
 
 class ProfileSerializer(serializers.ModelSerializer):
     def validate_profile_image(self, value):
-        return validate_image_size(value)
+        return validate_image_file(value)
 
     def validate_resume(self, value):
         if not value:
@@ -81,10 +101,10 @@ class ProjectSerializer(serializers.ModelSerializer):
     remove_thumbnail = serializers.BooleanField(write_only=True, required=False, default=False)
 
     def validate_thumbnail(self, value):
-        return validate_image_size(value)
+        return validate_image_file(value)
 
     def validate_cover_image(self, value):
-        return validate_image_size(value)
+        return validate_image_file(value)
 
     def validate(self, attrs):
         list_fields = ("gallery", "goals_en", "goals_ar", "features_en", "features_ar", "results_en", "results_ar")
@@ -141,7 +161,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 class CertificateSerializer(serializers.ModelSerializer):
     def validate_image(self, value):
-        return validate_image_size(value)
+        return validate_image_file(value)
 
     def update(self, instance, validated_data):
         old_image = instance.image
@@ -177,11 +197,13 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(url) if request else url
 
     def validate_file(self, value):
-        allowed_types = {"image/jpeg", "image/png", "image/webp"}
-        if value.content_type not in allowed_types:
-            raise serializers.ValidationError("Only JPG, PNG, and WebP images are allowed.")
-        if value.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError("Image size must not exceed 5 MB.")
+        validate_image_file(value)
+        expected_types = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+        with Image.open(value) as uploaded_image:
+            expected_type = expected_types[uploaded_image.format]
+        if value.content_type != expected_type:
+            raise serializers.ValidationError("The image content does not match its declared file type.")
+        value.seek(0)
         return value
 
     def create(self, validated_data):

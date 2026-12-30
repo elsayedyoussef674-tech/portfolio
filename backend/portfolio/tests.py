@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings, Skill
+from .models import ActivityLog, Certificate, ContactMessage, Education, Project, ProjectCategory, Profile, SiteSettings, Skill
 
 
 @override_settings(
@@ -385,3 +385,42 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(fetched.data["github_url"], "")
         self.assertEqual(fetched.data["linkedin_url"], "")
         self.assertEqual(fetched.data["location_en"], "")
+
+
+    def test_admin_activity_log_is_persistent_and_admin_only(self):
+        import uuid
+
+        event_id = str(uuid.uuid4())
+        self.assertEqual(self.client.get("/api/admin/activity/").status_code, 403)
+        self.authenticate_admin()
+        created = self.client.post(
+            "/api/admin/activity/",
+            {
+                "event_id": event_id,
+                "action_en": "Added project",
+                "action_ar": "تمت إضافة مشروع",
+                "target": "Test Project",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(ActivityLog.objects.count(), 1)
+
+        # Replaying the same event ID must not create duplicate activity rows.
+        duplicate = self.client.post(
+            "/api/admin/activity/",
+            {
+                "event_id": event_id,
+                "action_en": "Added project",
+                "action_ar": "تمت إضافة مشروع",
+                "target": "Test Project",
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 201)
+        self.assertEqual(ActivityLog.objects.count(), 1)
+
+        listed = self.client.get("/api/admin/activity/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.data[0]["event_id"], event_id)
+        self.assertEqual(listed.data[0]["target"], "Test Project")

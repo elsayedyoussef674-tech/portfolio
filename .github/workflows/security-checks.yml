@@ -58,8 +58,14 @@ jobs:
           python -m pip install -r backend/requirements.txt
           python -m pip install bandit pip-audit
 
+      - name: Test temporary Pillow audit policy
+        run: python -m unittest discover -s scripts/security -p "test_*.py" -v
+
+      - name: Guard against vulnerable Pillow ImageMath usage
+        run: python scripts/security/check_pillow_imagemath_usage.py
+
       - name: Audit Python dependencies
-        run: pip-audit -r backend/requirements.txt
+        run: python scripts/security/pip_audit_with_pillow_exception.py
 
       - name: Scan Django code with Bandit
         run: bandit -r backend/portfolio backend/config backend/manage.py -ll -x '*/tests.py'

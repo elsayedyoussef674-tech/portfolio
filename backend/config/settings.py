@@ -186,10 +186,10 @@ if R2_CONFIGURED:
         "querystring_auth": False,
         "file_overwrite": False,
         "custom_domain": urlparse(R2_PUBLIC_URL).netloc,
-        "location": "",
+        "location": "media",
         "object_parameters": {"CacheControl": "max-age=86400"},
     }}
-    MEDIA_URL = f"{R2_PUBLIC_URL}/"
+    MEDIA_URL = f"{R2_PUBLIC_URL}/media/"
 else:
     MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

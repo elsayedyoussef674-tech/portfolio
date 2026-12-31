@@ -1,5 +1,6 @@
 from urllib.parse import urlsplit
 
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
 from .models import (
@@ -12,11 +13,26 @@ from .models import (
     ContactMessage,
     MediaAsset,
 )
+from .media_utils import delete_media_file_if_unreferenced
 
 
 def validate_image_size(image):
-    if image and image.size > 5 * 1024 * 1024:
+    if not image:
+        return image
+    if image.size > 5 * 1024 * 1024:
         raise serializers.ValidationError("Image size must not exceed 5 MB.")
+    try:
+        image.seek(0)
+        with Image.open(image) as uploaded_image:
+            if uploaded_image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise serializers.ValidationError("Only JPG, PNG, and WebP images are allowed.")
+            uploaded_image.verify()
+    except serializers.ValidationError:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        raise serializers.ValidationError("The uploaded file is not a valid image.")
+    finally:
+        image.seek(0)
     return image
 
 
@@ -27,13 +43,50 @@ class ProfileSerializer(serializers.ModelSerializer):
     def validate_resume(self, value):
         if not value:
             return value
-        header = value.read(5)
-        value.seek(0)
-        if not value.name.lower().endswith(".pdf") or header != b"%PDF-":
-            raise serializers.ValidationError("The resume must be a valid PDF file.")
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("Resume size must not exceed 5 MB.")
+        if value.content_type not in ("application/pdf", "application/x-pdf"):
+            raise serializers.ValidationError("The resume must be a valid PDF file.")
+        if not value.name.lower().endswith(".pdf"):
+            raise serializers.ValidationError("The resume must be a valid PDF file.")
+
+        value.seek(0)
+        header = value.read(1024)
+        value.seek(0)
+        if not header.startswith(b"%PDF-"):
+            raise serializers.ValidationError("The resume must be a valid PDF file.")
+        try:
+            tail_offset = max(0, value.size - 1024)
+            value.seek(tail_offset)
+            sample = value.read(1024)
+            value.seek(0)
+        except (OSError, ValueError):
+            raise serializers.ValidationError("The uploaded PDF could not be read.")
+        if b"%%EOF" not in sample:
+            raise serializers.ValidationError("The uploaded PDF is malformed.")
         return value
+
+    def update(self, instance, validated_data):
+        old_profile_image = instance.profile_image
+        old_resume = instance.resume
+
+        updated = super().update(instance, validated_data)
+
+        new_profile_image = updated.profile_image
+        if (
+            old_profile_image
+            and (not new_profile_image or old_profile_image.name != new_profile_image.name)
+        ):
+            delete_media_file_if_unreferenced(
+                old_profile_image.storage,
+                old_profile_image.name,
+            )
+
+        new_resume = updated.resume
+        if old_resume and (not new_resume or old_resume.name != new_resume.name):
+            delete_media_file_if_unreferenced(old_resume.storage, old_resume.name)
+
+        return updated
 
     class Meta:
         model = Profile
@@ -115,15 +168,18 @@ class ProjectSerializer(serializers.ModelSerializer):
         updated = super().update(instance, validated_data)
 
         if remove_thumbnail and not replacing_thumbnail:
-            if old_thumbnail:
-                old_thumbnail.delete(save=False)
             updated.thumbnail = None
             updated.save(update_fields=["thumbnail"])
+            if old_thumbnail:
+                delete_media_file_if_unreferenced(
+                    old_thumbnail.storage,
+                    old_thumbnail.name,
+                )
         elif old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
-            old_thumbnail.delete(save=False)
+            delete_media_file_if_unreferenced(old_thumbnail.storage, old_thumbnail.name)
 
         if old_cover_image and (not updated.cover_image or old_cover_image.name != updated.cover_image.name):
-            old_cover_image.delete(save=False)
+            delete_media_file_if_unreferenced(old_cover_image.storage, old_cover_image.name)
 
         return updated
 
@@ -141,7 +197,7 @@ class CertificateSerializer(serializers.ModelSerializer):
         old_name = old_image.name if old_image else None
         updated = super().update(instance, validated_data)
         if old_name and (not updated.image or old_name != updated.image.name):
-            old_image.storage.delete(old_name)
+            delete_media_file_if_unreferenced(old_image.storage, old_name)
         return updated
 
     class Meta:
@@ -170,11 +226,13 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(url) if request else url
 
     def validate_file(self, value):
-        allowed_types = {"image/jpeg", "image/png", "image/webp"}
-        if value.content_type not in allowed_types:
-            raise serializers.ValidationError("Only JPG, PNG, and WebP images are allowed.")
-        if value.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError("Image size must not exceed 5 MB.")
+        validate_image_size(value)
+        expected_types = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+        with Image.open(value) as uploaded_image:
+            expected_type = expected_types[uploaded_image.format]
+        if value.content_type != expected_type:
+            raise serializers.ValidationError("The image content does not match its declared file type.")
+        value.seek(0)
         return value
 
     def create(self, validated_data):

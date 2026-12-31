@@ -16,6 +16,7 @@ from .models import (
 )
 
 from .throttling import rate_limit
+from .media_utils import delete_media_file_if_unreferenced, is_media_file_referenced
 
 from .serializers import (
     ProfileSerializer,
@@ -85,9 +86,9 @@ class ProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
         super().perform_destroy(instance)
 
         if thumbnail:
-            thumbnail.delete(save=False)
+            delete_media_file_if_unreferenced(thumbnail.storage, thumbnail.name)
         if cover_image and cover_image.name != (thumbnail.name if thumbnail else None):
-            cover_image.delete(save=False)
+            delete_media_file_if_unreferenced(cover_image.storage, cover_image.name)
 
     def get_queryset(self):
         queryset = Project.objects.select_related("category").prefetch_related("skills")
@@ -142,7 +143,7 @@ class CertificateDetailView(generics.RetrieveUpdateDestroyAPIView):
         image = instance.image
         super().perform_destroy(instance)
         if image:
-            image.delete(save=False)
+            delete_media_file_if_unreferenced(image.storage, image.name)
 
 
 class EducationListView(generics.ListCreateAPIView):
@@ -169,22 +170,14 @@ class MediaAssetDetailView(generics.RetrieveDestroyAPIView):
     permission_classes = [IsAdminUserOnly]
 
     def perform_destroy(self, instance):
-        from rest_framework.exceptions import ValidationError
-        from django.conf import settings
-        from .models import Project
-
-        file_url = instance.file.url
-        request = self.request
-        absolute_url = request.build_absolute_uri(file_url) if request else file_url
-        for project in Project.objects.only("id", "gallery").iterator():
-            gallery_urls = project.gallery if isinstance(project.gallery, list) else []
-            if file_url in gallery_urls or absolute_url in gallery_urls:
-                raise ValidationError({
-                    "file": "This image is used in a project gallery. Remove it from the project first."
-                })
-
-        instance.file.delete(save=False)
-        instance.delete()
+        file_name = instance.file.name
+        if is_media_file_referenced(file_name, exclude_media_asset_id=instance.pk):
+            raise APIValidationError({
+                "file": "This file is still used elsewhere. Remove its references before deleting it."
+            })
+        storage = instance.file.storage
+        super().perform_destroy(instance)
+        delete_media_file_if_unreferenced(storage, file_name)
 
 
 class ContactRateThrottle(AnonRateThrottle):
@@ -216,6 +209,7 @@ class AdminContactMessageDetailView(generics.RetrieveUpdateDestroyAPIView):
 # Admin authentication and password recovery
 # ---------------------------------------------------------------------------
 import json
+import logging
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
@@ -229,6 +223,8 @@ from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
+
+logger = logging.getLogger(__name__)
 
 
 def _json_body(request):
@@ -311,19 +307,22 @@ def password_reset_request(request):
             f"{settings.FRONTEND_URL}/?reset_password=1"
             f"&uid={uid}&token={token}"
         )
-        send_mail(
-            subject="Reset your Portfolio Admin password",
-            message=(
-                f"Hello {user.get_username()},\n\n"
-                "We received a request to reset your admin password. "
-                "Open the link below to choose a new password.\n\n"
-                f"{reset_url}\n\n"
-                "If you did not request this, you can ignore this email."
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        try:
+            send_mail(
+                subject="Reset your Portfolio Admin password",
+                message=(
+                    f"Hello {user.get_username()},\n\n"
+                    "We received a request to reset your admin password. "
+                    "Open the link below to choose a new password.\n\n"
+                    f"{reset_url}\n\n"
+                    "If you did not request this, you can ignore this email."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            logger.exception("Password reset email could not be sent.")
 
     return JsonResponse({
         "detail": "If an eligible account exists, a reset link will be sent."
@@ -332,6 +331,7 @@ def password_reset_request(request):
 
 @csrf_protect
 @require_POST
+@rate_limit("reset-confirm", 10, 60 * 60)
 def password_reset_confirm(request):
     data = _json_body(request)
     if not isinstance(data, dict):

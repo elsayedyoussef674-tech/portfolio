@@ -40,6 +40,24 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // Forward all application API and uploaded-media requests to Django.
+      // Override this target with DJANGO_API_PROXY_TARGET when needed.
+      proxy: {
+        '/api': {
+          target: process.env.DJANGO_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
+        '/media': {
+          target: process.env.DJANGO_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
+      },
+      host: process.env.VITE_DEV_HOST || '127.0.0.1',
+      port: 3000,
+      allowedHosts: (process.env.VITE_ALLOWED_HOSTS || 'localhost,127.0.0.1')
+        .split(',')
+        .map((host) => host.trim())
+        .filter(Boolean),
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

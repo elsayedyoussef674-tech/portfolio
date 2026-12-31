@@ -4,9 +4,12 @@ import tempfile
 
 from PIL import Image
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 
 from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile
@@ -200,3 +203,167 @@ class SecurityAndRegressionTests(TestCase):
             deleted = self.client.delete(f"/api/certificates/{certificate.pk}/")
             self.assertEqual(deleted.status_code, 204)
             self.assertFalse(os.path.exists(second))
+
+    def test_project_replacement_preserves_shared_thumbnail(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Shared", slug="shared")
+        first = Project.objects.create(
+            title_en="First",
+            slug="first",
+            category=category,
+            thumbnail="projects/thumbnails/shared.png",
+        )
+        Project.objects.create(
+            title_en="Second",
+            slug="second",
+            category=category,
+            thumbnail="projects/thumbnails/shared.png",
+        )
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), "blue").save(buffer, "PNG")
+        replacement = SimpleUploadedFile(
+            "replacement.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = os.path.join(media, first.thumbnail.name)
+            os.makedirs(os.path.dirname(old_path), exist_ok=True)
+            with open(old_path, "wb") as old_file:
+                old_file.write(b"old")
+
+            response = self.client.patch(
+                "/api/projects/first/",
+                {"thumbnail": replacement},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(os.path.exists(old_path))
+
+    def test_certificate_replacement_preserves_shared_image(self):
+        self.authenticate_admin()
+        first = Certificate.objects.create(
+            title_en="First",
+            issuer="Issuer",
+            image="certificates/shared.png",
+        )
+        Certificate.objects.create(
+            title_en="Second",
+            issuer="Issuer",
+            image="certificates/shared.png",
+        )
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), "green").save(buffer, "PNG")
+        replacement = SimpleUploadedFile(
+            "replacement.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = os.path.join(media, first.image.name)
+            os.makedirs(os.path.dirname(old_path), exist_ok=True)
+            with open(old_path, "wb") as old_file:
+                old_file.write(b"old")
+
+            response = self.client.patch(
+                f"/api/certificates/{first.pk}/",
+                {"image": replacement},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(os.path.exists(old_path))
+
+    def test_profile_replacement_preserves_shared_image(self):
+        self.authenticate_admin()
+        profile = Profile.objects.create(
+            full_name="Youssef",
+            profile_image="profile/images/shared.png",
+        )
+        category = ProjectCategory.objects.create(name_en="Shared", slug="profile-shared")
+        Project.objects.create(
+            title_en="Shared project",
+            slug="profile-shared-project",
+            category=category,
+            thumbnail="profile/images/shared.png",
+        )
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(buffer, "PNG")
+        replacement = SimpleUploadedFile(
+            "replacement.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = os.path.join(media, profile.profile_image.name)
+            os.makedirs(os.path.dirname(old_path), exist_ok=True)
+            with open(old_path, "wb") as old_file:
+                old_file.write(b"old")
+
+            response = self.client.patch(
+                "/api/profile/",
+                {"profile_image": replacement},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(os.path.exists(old_path))
+
+    def test_valid_pdf_is_accepted_and_malformed_pdf_is_rejected(self):
+        self.authenticate_admin()
+        profile = Profile.objects.create(full_name="Test")
+        valid = SimpleUploadedFile(
+            "resume.pdf",
+            b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n",
+            content_type="application/pdf",
+        )
+        response = self.client.patch(
+            "/api/profile/",
+            {"resume": valid},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        malformed = SimpleUploadedFile(
+            "resume.pdf",
+            b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n",
+            content_type="application/pdf",
+        )
+        response = self.client.patch(
+            "/api/profile/",
+            {"resume": malformed},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        profile.refresh_from_db()
+        self.assertTrue(profile.resume.name.endswith(".pdf"))
+
+    def test_password_reset_rejects_invalid_and_reused_tokens(self):
+        user = get_user_model().objects.create_user(
+            username="reset-admin",
+            email="reset@example.com",
+            password="StrongPass123!",
+            is_staff=True,
+        )
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+
+        invalid = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"uid": "invalid", "token": "invalid", "new_password": "AnotherStrongPass123!"},
+            format="json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        valid = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"uid": uid, "token": token, "new_password": "AnotherStrongPass123!"},
+            format="json",
+        )
+        self.assertEqual(valid.status_code, 200)
+
+        reused = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"uid": uid, "token": token, "new_password": "ThirdStrongPass123!"},
+            format="json",
+        )
+        self.assertEqual(reused.status_code, 400)

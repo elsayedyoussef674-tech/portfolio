@@ -66,7 +66,7 @@ def evaluate_audit(payload: dict[str, Any], returncode: int) -> tuple[bool, str]
         package == EXPECTED_PACKAGE
         and version == EXPECTED_VERSION
         and EXPECTED_CVE in identifiers
-        and EXPECTED_GHSA in identifiers
+        and EXPECTED_GHSA.upper() in identifiers
     ):
         return True, (
             "Temporary exception applied only to pillow==13.0.0 "

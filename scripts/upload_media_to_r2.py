@@ -58,7 +58,7 @@ def main():
     uploaded = skipped = 0
 
     for path in files:
-        key = path.relative_to(media_dir).as_posix()
+        key = "media/" + path.relative_to(media_dir).as_posix()
         if not args.overwrite:
             try:
                 client.head_object(Bucket=bucket, Key=key)

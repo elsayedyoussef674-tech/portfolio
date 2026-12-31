@@ -146,7 +146,10 @@ class ProjectSerializer(serializers.ModelSerializer):
             ):
                 raise serializers.ValidationError({field: "Expected a list of strings."})
         for url in attrs.get("gallery", []):
-            parsed = urlsplit(url)
+            try:
+                parsed = urlsplit(url)
+            except ValueError:
+                raise serializers.ValidationError({"gallery": "Gallery entries must be safe image URLs."})
             is_absolute = parsed.scheme in ("http", "https") and bool(parsed.netloc)
             is_local = not parsed.scheme and not parsed.netloc and parsed.path.startswith("/") and not parsed.path.startswith("//")
             image_extensions = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
@@ -163,23 +166,26 @@ class ProjectSerializer(serializers.ModelSerializer):
         # Removing the main image must also clear the cover; otherwise the cover
         # image is displayed as a fallback in the public project card.
         if remove_thumbnail and not replacing_thumbnail:
+            validated_data["thumbnail"] = None
             validated_data["cover_image"] = None
 
         updated = super().update(instance, validated_data)
 
-        if remove_thumbnail and not replacing_thumbnail:
-            updated.thumbnail = None
-            updated.save(update_fields=["thumbnail"])
-            if old_thumbnail:
-                delete_media_file_if_unreferenced(
-                    old_thumbnail.storage,
-                    old_thumbnail.name,
-                )
-        elif old_thumbnail and old_thumbnail.name != updated.thumbnail.name:
-            delete_media_file_if_unreferenced(old_thumbnail.storage, old_thumbnail.name)
+        old_thumbnail_name = old_thumbnail.name if old_thumbnail else None
+        new_thumbnail_name = updated.thumbnail.name if updated.thumbnail else None
+        if old_thumbnail_name and old_thumbnail_name != new_thumbnail_name:
+            delete_media_file_if_unreferenced(
+                old_thumbnail.storage,
+                old_thumbnail_name,
+            )
 
-        if old_cover_image and (not updated.cover_image or old_cover_image.name != updated.cover_image.name):
-            delete_media_file_if_unreferenced(old_cover_image.storage, old_cover_image.name)
+        old_cover_image_name = old_cover_image.name if old_cover_image else None
+        new_cover_image_name = updated.cover_image.name if updated.cover_image else None
+        if old_cover_image_name and old_cover_image_name != new_cover_image_name:
+            delete_media_file_if_unreferenced(
+                old_cover_image.storage,
+                old_cover_image_name,
+            )
 
         return updated
 

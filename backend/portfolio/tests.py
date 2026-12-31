@@ -12,7 +12,8 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 
-from .models import Certificate, ContactMessage, Project, ProjectCategory, Profile
+from .media_utils import _gallery_references
+from .models import Certificate, ContactMessage, MediaAsset, Project, ProjectCategory, Profile
 
 
 @override_settings(
@@ -38,6 +39,29 @@ class SecurityAndRegressionTests(TestCase):
         )
         self.client.force_authenticate(user)
         return user
+
+    @staticmethod
+    def image_upload(name="replacement.png", color="blue"):
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), color).save(buffer, "PNG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+    @staticmethod
+    def write_media_file(root, name, content=b"existing media"):
+        path = os.path.join(root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as media_file:
+            media_file.write(content)
+        return path
+
+    @staticmethod
+    def create_media_asset(name):
+        return MediaAsset.objects.create(
+            name=os.path.basename(name),
+            file=name,
+            content_type="image/png",
+            size_bytes=12,
+        )
 
     def test_contact_create_accepts_content_and_ignores_is_read(self):
         response = self.client.post(
@@ -240,6 +264,178 @@ class SecurityAndRegressionTests(TestCase):
             )
             self.assertEqual(response.status_code, 200)
             self.assertTrue(os.path.exists(old_path))
+
+    def test_project_thumbnail_replacement_deletes_unshared_old_image(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Images", slug="replace-image")
+        project = Project.objects.create(
+            title_en="Replace image",
+            slug="replace-image",
+            category=category,
+            thumbnail="projects/thumbnails/old.png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = self.write_media_file(media, project.thumbnail.name)
+            response = self.client.patch(
+                f"/api/projects/{project.slug}/",
+                {"thumbnail": self.image_upload()},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            project.refresh_from_db()
+            self.assertNotEqual(project.thumbnail.name, "projects/thumbnails/old.png")
+            self.assertFalse(os.path.exists(old_path))
+
+    def test_explicit_null_thumbnail_is_safe_and_keeps_cover_fallback(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Images", slug="null-thumbnail")
+        project = Project.objects.create(
+            title_en="Null image",
+            slug="null-thumbnail",
+            category=category,
+            thumbnail="projects/thumbnails/old.png",
+            cover_image="projects/covers/fallback.png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = self.write_media_file(media, project.thumbnail.name)
+            response = self.client.patch(
+                f"/api/projects/{project.slug}/",
+                {"thumbnail": None},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200)
+            project.refresh_from_db()
+            self.assertFalse(project.thumbnail)
+            self.assertEqual(project.cover_image.name, "projects/covers/fallback.png")
+            self.assertFalse(os.path.exists(old_path))
+
+    def test_remove_thumbnail_clears_cover_and_deletes_unshared_files(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Images", slug="remove-thumbnail")
+        project = Project.objects.create(
+            title_en="Remove image",
+            slug="remove-thumbnail",
+            category=category,
+            thumbnail="projects/thumbnails/remove.png",
+            cover_image="projects/covers/remove.png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            thumbnail_path = self.write_media_file(media, project.thumbnail.name)
+            cover_path = self.write_media_file(media, project.cover_image.name)
+            response = self.client.patch(
+                f"/api/projects/{project.slug}/",
+                {"remove_thumbnail": "true"},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            project.refresh_from_db()
+            self.assertFalse(project.thumbnail)
+            self.assertFalse(project.cover_image)
+            self.assertFalse(os.path.exists(thumbnail_path))
+            self.assertFalse(os.path.exists(cover_path))
+
+    def test_project_delete_removes_unshared_thumbnail(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Images", slug="delete-thumbnail")
+        project = Project.objects.create(
+            title_en="Delete image",
+            slug="delete-thumbnail",
+            category=category,
+            thumbnail="projects/thumbnails/delete.png",
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            thumbnail_path = self.write_media_file(media, project.thumbnail.name)
+            response = self.client.delete(f"/api/projects/{project.slug}/")
+            self.assertEqual(response.status_code, 204)
+            self.assertFalse(os.path.exists(thumbnail_path))
+
+    def test_replaced_thumbnail_referenced_by_gallery_is_preserved(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Images", slug="gallery-thumbnail")
+        project = Project.objects.create(
+            title_en="Gallery reference",
+            slug="gallery-thumbnail",
+            category=category,
+            thumbnail="projects/thumbnails/gallery-shared.png",
+            gallery=["/media/projects/thumbnails/gallery-shared.png"],
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            old_path = self.write_media_file(media, project.thumbnail.name)
+            response = self.client.patch(
+                f"/api/projects/{project.slug}/",
+                {"thumbnail": self.image_upload()},
+                format="multipart",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(os.path.exists(old_path))
+
+    def test_gallery_reference_supports_absolute_relative_and_encoded_urls(self):
+        category = ProjectCategory.objects.create(name_en="Gallery", slug="gallery-urls")
+        Project.objects.create(
+            title_en="URL references",
+            slug="gallery-urls",
+            category=category,
+            gallery=[
+                "https://cdn.example.test/media/gallery/my%20image.png?size=large",
+                "/media/gallery/my%20image.png",
+                "media/gallery/my%20image.png",
+                None,
+                "http://[invalid",
+                {"not": "a URL"},
+            ],
+        )
+        self.assertTrue(_gallery_references("gallery/my image.png"))
+        self.assertFalse(_gallery_references("../gallery/my image.png"))
+
+    def test_media_asset_cannot_be_deleted_when_project_gallery_references_it(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Gallery", slug="asset-gallery")
+        asset_name = "media-library/2026/12/gallery.png"
+        asset = self.create_media_asset(asset_name)
+        Project.objects.create(
+            title_en="Gallery asset",
+            slug="gallery-asset",
+            category=category,
+            gallery=[f"https://another-host.example/media/{asset_name}"],
+        )
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            asset_path = self.write_media_file(media, asset_name)
+            response = self.client.delete(f"/api/media/{asset.pk}/")
+            self.assertEqual(response.status_code, 400)
+            self.assertTrue(os.path.exists(asset_path))
+            self.assertTrue(MediaAsset.objects.filter(pk=asset.pk).exists())
+
+    def test_media_asset_can_be_deleted_after_all_references_are_removed(self):
+        self.authenticate_admin()
+        category = ProjectCategory.objects.create(name_en="Gallery", slug="removed-reference")
+        asset_name = "media-library/2026/12/unreferenced.png"
+        asset = self.create_media_asset(asset_name)
+        project = Project.objects.create(
+            title_en="Former reference",
+            slug="former-reference",
+            category=category,
+            gallery=[f"/media/{asset_name}"],
+        )
+        project.gallery = []
+        project.save(update_fields=["gallery"])
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            asset_path = self.write_media_file(media, asset_name)
+            response = self.client.delete(f"/api/media/{asset.pk}/")
+            self.assertEqual(response.status_code, 204)
+            self.assertFalse(os.path.exists(asset_path))
+            self.assertFalse(MediaAsset.objects.filter(pk=asset.pk).exists())
+
+    def test_media_asset_file_referenced_by_another_asset_is_preserved(self):
+        self.authenticate_admin()
+        asset_name = "media-library/2026/12/shared-asset.png"
+        first = self.create_media_asset(asset_name)
+        second = self.create_media_asset(asset_name)
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            asset_path = self.write_media_file(media, asset_name)
+            response = self.client.delete(f"/api/media/{first.pk}/")
+            self.assertEqual(response.status_code, 400)
+            self.assertTrue(os.path.exists(asset_path))
+            self.assertTrue(MediaAsset.objects.filter(pk=second.pk).exists())
 
     def test_certificate_replacement_preserves_shared_image(self):
         self.authenticate_admin()

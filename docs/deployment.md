@@ -47,7 +47,7 @@ The current MariaDB data includes portfolio content and may include admin accoun
 
 1. Back up the local MariaDB database and keep the backup outside the Git repository.
 2. Export Django data to a local fixture outside the repository using Django's `dumpdata` with natural foreign and primary keys. Never commit that fixture.
-3. Copy every file under `backend/media/` to the R2 bucket using the same relative object key. Do not delete or rename local files.
+3. Copy every file under `backend/media/` to the R2 bucket using the object key `media/<relative-path>` (for example, `media/projects/covers/cover.png`). Do not delete or rename local files.
 4. Import the fixture into Neon only after verifying that the target is the new empty production database. Verify row counts and admin login before switching the public site.
 
 Do not recreate records manually and do not point production at the local database. The exact remote import execution method must be confirmed against the created Render service before running it; never assume a production shell is available on a free instance.

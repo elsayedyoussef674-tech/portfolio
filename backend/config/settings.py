@@ -80,6 +80,13 @@ CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax")
 SESSION_COOKIE_SECURE = os.getenv("SECURE_COOKIES", "false").lower() == "true"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "false").lower() == "true"
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
+# Only enable behind a proxy that sets this header itself.
+if os.getenv("TRUST_PROXY_PROTO", "false").lower() == "true":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# request.META key holding the visitor's IP, set by a trusted proxy.
+# PythonAnywhere: HTTP_X_REAL_IP. Leave empty when there is no proxy.
+CLIENT_IP_META_KEY = os.getenv("CLIENT_IP_META_KEY", "")
 
 
 # REST Framework
@@ -170,11 +177,17 @@ USE_TZ = True
 
 # Static files
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# The built React app (`npm run build`), served by Django on the same domain.
+FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", str(BASE_DIR.parent / "dist")))
 
 
 # Media files
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Prefer the web server's static mapping in production. This is a fallback.
+SERVE_MEDIA = os.getenv("SERVE_MEDIA", "false").lower() == "true"
 
 
 # Email

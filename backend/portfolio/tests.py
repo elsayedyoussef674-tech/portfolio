@@ -1,3 +1,5 @@
+from pathlib import Path
+from unittest.mock import patch
 import io
 import os
 import tempfile
@@ -510,3 +512,35 @@ class SecurityAndRegressionTests(TestCase):
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(listed.data[0]["event_id"], event_id)
         self.assertEqual(listed.data[0]["target"], "Test Project")
+
+
+class ReleaseTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_reset_response_is_the_same_when_mail_fails(self):
+        get_user_model().objects.create_user("o", "o@example.com", "StrongPass123!", is_staff=True)
+        with patch("portfolio.views.send_mail", side_effect=OSError("down")), self.assertLogs("portfolio.views"):
+            responses = [
+                self.client.post("/api/auth/password-reset/", {"email": email}, content_type="application/json")
+                for email in ("o@example.com", "nobody@example.com")
+            ]
+        self.assertEqual({r.status_code for r in responses}, {200})
+
+    @override_settings(CLIENT_IP_META_KEY="HTTP_X_REAL_IP")
+    def test_rate_limit_is_per_visitor_behind_proxy(self):
+        def login(ip):
+            body = {"identifier": "a", "password": "b"}
+            return self.client.post("/api/auth/login/", body, content_type="application/json", HTTP_X_REAL_IP=ip).status_code
+
+        self.assertEqual([login("1.1.1.1") for _ in range(6)][-1], 429)
+        self.assertEqual(login("2.2.2.2"), 401)
+
+    def test_django_serves_the_built_frontend(self):
+        with tempfile.TemporaryDirectory() as folder, override_settings(FRONTEND_DIST=Path(folder)):
+            Path(folder, "index.html").write_text("<p>app</p>")
+            for url in ("/", "/admin"):
+                response = self.client.get(url)
+                self.assertEqual(b"".join(response.streaming_content), b"<p>app</p>")
+            for url in ("/missing.png", "/api/nope/", "/..%2Fmanage.py"):
+                self.assertEqual(self.client.get(url).status_code, 404)

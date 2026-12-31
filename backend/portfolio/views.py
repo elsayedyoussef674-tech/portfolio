@@ -1,3 +1,4 @@
+import logging
 from django.db.models import ProtectedError
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError as APIValidationError
@@ -17,7 +18,7 @@ from .models import (
     ActivityLog,
 )
 
-from .throttling import rate_limit
+from .throttling import client_ip, rate_limit
 from .media_utils import delete_media_file_if_unreferenced, is_media_file_referenced
 
 from .serializers import (
@@ -33,6 +34,9 @@ from .serializers import (
     SiteSettingsSerializer,
     ActivityLogSerializer,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class IsAdminOrReadOnly(BasePermission):
@@ -201,6 +205,10 @@ class ContactRateThrottle(AnonRateThrottle):
     scope = "contact"
     rate = "5/hour"
 
+    def get_ident(self, request):
+        # Do not use X-Forwarded-For: visitors can put anything in it.
+        return client_ip(request)
+
 
 class ContactMessageCreateView(generics.CreateAPIView):
     queryset = ContactMessage.objects.all()
@@ -321,19 +329,23 @@ def password_reset_request(request):
             f"{settings.FRONTEND_URL}/?reset_password=1"
             f"&uid={uid}&token={token}"
         )
-        send_mail(
-            subject="Reset your Portfolio Admin password",
-            message=(
-                f"Hello {user.get_username()},\n\n"
-                "We received a request to reset your admin password. "
-                "Open the link below to choose a new password.\n\n"
-                f"{reset_url}\n\n"
-                "If you did not request this, you can ignore this email."
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        try:
+            send_mail(
+                subject="Reset your Portfolio Admin password",
+                message=(
+                    f"Hello {user.get_username()},\n\n"
+                    "We received a request to reset your admin password. "
+                    "Open the link below to choose a new password.\n\n"
+                    f"{reset_url}\n\n"
+                    "If you did not request this, you can ignore this email."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            # Same response either way, so a mail outage does not reveal which accounts exist.
+            logger.exception("Password reset email could not be sent.")
 
     return JsonResponse({
         "detail": "If an eligible account exists, a reset link will be sent."
@@ -342,6 +354,7 @@ def password_reset_request(request):
 
 @csrf_protect
 @require_POST
+@rate_limit("reset-confirm", 10, 60 * 60)
 def password_reset_confirm(request):
     data = _json_body(request)
     if not isinstance(data, dict):

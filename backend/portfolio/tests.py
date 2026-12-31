@@ -563,3 +563,8 @@ class SecurityAndRegressionTests(TestCase):
             format="json",
         )
         self.assertEqual(reused.status_code, 400)
+
+    def test_health_endpoint_confirms_database_connectivity(self):
+        response = self.client.get("/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "database": "connected"})

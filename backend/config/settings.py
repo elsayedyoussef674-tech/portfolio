@@ -70,9 +70,32 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
 CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax")
-SESSION_COOKIE_SECURE = os.getenv("SECURE_COOKIES", "false").lower() == "true"
+SESSION_COOKIE_SECURE = os.getenv(
+    "SECURE_COOKIES",
+    "false" if DEBUG else "true",
+).lower() == "true"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
-SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "false").lower() == "true"
+SECURE_SSL_REDIRECT = os.getenv(
+    "SECURE_SSL_REDIRECT",
+    "false" if DEBUG else "true",
+).lower() == "true"
+SECURE_HSTS_SECONDS = int(os.getenv(
+    "SECURE_HSTS_SECONDS",
+    "0" if DEBUG else "3600",
+))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv(
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    "false",
+).lower() == "true"
+SECURE_HSTS_PRELOAD = os.getenv("SECURE_HSTS_PRELOAD", "false").lower() == "true"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = os.getenv("SECURE_REFERRER_POLICY", "strict-origin-when-cross-origin")
+# Only enable behind a proxy that sets this header itself.
+if os.getenv("TRUST_PROXY_PROTO", "false").lower() == "true":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# request.META key holding the visitor's IP, set by a trusted proxy.
+# PythonAnywhere: HTTP_X_REAL_IP. Leave empty when there is no proxy.
+CLIENT_IP_META_KEY = os.getenv("CLIENT_IP_META_KEY", "")
 
 
 # REST Framework
@@ -83,6 +106,20 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "contact": "5/hour",
     },
+}
+
+
+# Cache
+CACHE_BACKEND = os.getenv(
+    "CACHE_BACKEND",
+    "django.core.cache.backends.locmem.LocMemCache",
+)
+CACHE_LOCATION = os.getenv("CACHE_LOCATION", "portfolio-rate-limits")
+CACHES = {
+    "default": {
+        "BACKEND": CACHE_BACKEND,
+        "LOCATION": CACHE_LOCATION,
+    }
 }
 
 
@@ -134,6 +171,19 @@ else:
             },
         }
     }
+    if os.getenv("DB_REQUIRE_TLS", "false").lower() == "true":
+        ssl_options = {}
+        ssl_ca = os.getenv("DB_SSL_CA", "")
+        ssl_cert = os.getenv("DB_SSL_CERT", "")
+        ssl_key = os.getenv("DB_SSL_KEY", "")
+        if ssl_ca:
+            ssl_options["ca"] = ssl_ca
+        if ssl_cert:
+            ssl_options["cert"] = ssl_cert
+        if ssl_key:
+            ssl_options["key"] = ssl_key
+        ssl_options["check_hostname"] = True
+        DATABASES["default"]["OPTIONS"]["ssl"] = ssl_options
 
 
 # Password validation

@@ -37,6 +37,7 @@ export function AdminLogin({ theme, lang, onToggleTheme, onSelectLang, onLoginSu
       setResetUid(uid);
       setResetToken(token);
       setMode('reset');
+      window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
